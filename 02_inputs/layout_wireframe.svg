@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1320 820" width="1320" height="820">
+  <rect width="1320" height="820" fill="#0d1117"/>
+  <rect x="0" y="0" width="1320" height="58" fill="#161b22" stroke="#30363d"/>
+  <text x="20" y="35" fill="#58a6ff" font-family="sans-serif" font-size="18" font-weight="bold">FINLEDGER · QINGFENG PRECISION FINANCIAL DASHBOARD</text>
+  <rect x="640" y="14" width="170" height="30" rx="6" fill="#21262d" stroke="#30363d"/>
+  <text x="664" y="34" fill="#e6edf3" font-family="sans-serif" font-size="12">Quarterly | Annual</text>
+  <rect x="826" y="14" width="140" height="30" rx="6" fill="#21262d" stroke="#30363d"/>
+  <text x="844" y="34" fill="#e6edf3" font-family="sans-serif" font-size="12">Period: 2026Q4</text>
+  <rect x="984" y="14" width="150" height="30" rx="6" fill="#21262d" stroke="#3fb950"/>
+  <text x="1002" y="34" fill="#3fb950" font-family="sans-serif" font-size="12">Export CSV / JSON</text>
+
+  <!-- KPI Strip -->
+  <rect x="16" y="72" width="206" height="84" rx="8" fill="#161b22" stroke="#30363d"/>
+  <text x="30" y="98" fill="#8b949e" font-family="sans-serif" font-size="12">REVENUE (CNY M)</text>
+  <text x="30" y="132" fill="#e6edf3" font-family="monospace" font-size="22" font-weight="bold">394.46</text>
+  <rect x="234" y="72" width="206" height="84" rx="8" fill="#161b22" stroke="#30363d"/>
+  <text x="248" y="98" fill="#8b949e" font-family="sans-serif" font-size="12">GROSS MARGIN</text>
+  <rect x="452" y="72" width="206" height="84" rx="8" fill="#161b22" stroke="#30363d"/>
+  <text x="466" y="98" fill="#8b949e" font-family="sans-serif" font-size="12">OPERATING INCOME</text>
+  <rect x="670" y="72" width="206" height="84" rx="8" fill="#161b22" stroke="#30363d"/>
+  <text x="684" y="98" fill="#8b949e" font-family="sans-serif" font-size="12">NET INCOME</text>
+  <rect x="888" y="72" width="206" height="84" rx="8" fill="#161b22" stroke="#30363d"/>
+  <text x="902" y="98" fill="#8b949e" font-family="sans-serif" font-size="12">ANNUALIZED ROE</text>
+  <rect x="1106" y="72" width="198" height="84" rx="8" fill="#161b22" stroke="#30363d"/>
+  <text x="1120" y="98" fill="#8b949e" font-family="sans-serif" font-size="12">OPERATING CASH</text>
+
+  <!-- Charts Row -->
+  <rect x="16" y="170" width="638" height="270" rx="8" fill="#161b22" stroke="#30363d"/>
+  <text x="32" y="198" fill="#e6edf3" font-family="sans-serif" font-size="14" font-weight="bold">Profit Waterfall Bridge (Revenue -> Net Income)</text>
+  <rect x="666" y="170" width="638" height="270" rx="8" fill="#161b22" stroke="#30363d"/>
+  <text x="682" y="198" fill="#e6edf3" font-family="sans-serif" font-size="14" font-weight="bold">12-Quarter Multi-Series Trend (Clickable Periods)</text>
+
+  <!-- Bottom Row -->
+  <rect x="16" y="454" width="790" height="350" rx="8" fill="#161b22" stroke="#30363d"/>
+  <text x="32" y="482" fill="#e6edf3" font-family="sans-serif" font-size="14" font-weight="bold">Three-Statement Explorer (Income | Balance Sheet | Cash Flow) + Budget Variance</text>
+  <rect x="818" y="454" width="486" height="350" rx="8" fill="#161b22" stroke="#30363d"/>
+  <text x="834" y="482" fill="#e6edf3" font-family="sans-serif" font-size="14" font-weight="bold">Interactive DuPont ROE Tree &amp; Account Drill-Down</text>
+</svg>

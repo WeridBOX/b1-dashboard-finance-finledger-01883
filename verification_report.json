@@ -1,0 +1,126 @@
+{
+  "order_id": 10854,
+  "sub_code": "#01883",
+  "verified_at": "2026-12-26T14:59:02.615Z",
+  "node_version": "v26.14.0",
+  "manifest_check": "PASS",
+  "uniqueness_check": "PASS",
+  "accounting_check": {
+    "allPassed": true,
+    "passedCount": 10,
+    "totalCount": 10,
+    "checks": [
+      {
+        "id": "QNT-BS-IDENTITY",
+        "name": "Balance Sheet identity A = L + E across all 12 quarters",
+        "actual": "max_diff=0.000000",
+        "expected": "0.000000",
+        "pass": true
+      },
+      {
+        "id": "QNT-WATERFALL-SUM",
+        "name": "Profit waterfall segments sum strictly to Net Income (12Q + 3FY)",
+        "actual": "max_discrepancy=0.000000",
+        "expected": "0.000000",
+        "pass": true
+      },
+      {
+        "id": "QNT-DUPONT-IDENTITY",
+        "name": "DuPont ROE = NetMargin * AssetTurnover * EquityMultiplier",
+        "actual": "max_err=5.55e-17",
+        "expected": "< 1e-6",
+        "pass": true
+      },
+      {
+        "id": "QNT-ANNUAL-CONSOL",
+        "name": "Annual FY2024–FY2026 sums strictly match 4 constituent quarters",
+        "actual": "annuals=3, exact=true",
+        "expected": "3 FYs exact",
+        "pass": true
+      },
+      {
+        "id": "QNT-GROWTH-MATH",
+        "name": "2026Q4 YoY & QoQ revenue growth exact tolerance",
+        "actual": "max_err=0.00e+0 (YoY=17.89%)",
+        "expected": "< 1e-9",
+        "pass": true
+      },
+      {
+        "id": "QNT-CASH-TIEOUT",
+        "name": "Cash Flow net change strictly reconciles Balance Sheet ending cash",
+        "actual": "max_diff=0.000000",
+        "expected": "0.000000",
+        "pass": true
+      },
+      {
+        "id": "QNT-BUDGET-VARIANCE",
+        "name": "Budget variance arithmetic and cost/revenue favorability polarity",
+        "actual": "rows=9, exact=true",
+        "expected": "9 rows exact",
+        "pass": true
+      },
+      {
+        "id": "QNT-WHATIF-CONSERVATION",
+        "name": "Pro-forma What-If scenarios strictly conserve A = L + E and Waterfall sum",
+        "actual": "bs_diff=0.000000, wf_diff=0.000000",
+        "expected": "0.000000 / 0.000000",
+        "pass": true
+      },
+      {
+        "id": "QNT-WHATIF-DUPONT",
+        "name": "Pro-forma What-If DuPont 3-factor ROE identity exactness",
+        "actual": "err=0.00e+0 (ROE=36.55%)",
+        "expected": "< 1e-6",
+        "pass": true
+      },
+      {
+        "id": "QNT-DATASET-VALIDATOR",
+        "name": "Dataset validator confirms balanced JSON and flags unbalanced A != L + E",
+        "actual": "valid=true, broken_caught=true",
+        "expected": "valid=true, broken_caught=true",
+        "pass": true
+      }
+    ]
+  },
+  "http_smoke_check": {
+    "pass": true,
+    "endpoints": [
+      {
+        "endpoint": "/",
+        "status": 200,
+        "bytes": 5321
+      },
+      {
+        "endpoint": "/styles.css",
+        "status": 200,
+        "bytes": 9547
+      },
+      {
+        "endpoint": "/src/app.mjs",
+        "status": 200,
+        "bytes": 28360
+      },
+      {
+        "endpoint": "/src/finance/calculator.mjs",
+        "status": 200,
+        "bytes": 11357
+      },
+      {
+        "endpoint": "/api/dataset",
+        "status": 200,
+        "bytes": 19753
+      }
+    ],
+    "quarters_loaded": 12
+  },
+  "headless_browser_check": {
+    "browser": "chrome.exe",
+    "screenshot_bytes": 168722,
+    "identity_badge_in_dom": true,
+    "quarters_in_select": true,
+    "dupont_rendered": true,
+    "variance_table_rendered": true,
+    "pass": true
+  },
+  "overall_pass": true
+}

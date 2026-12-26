@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FinLedger — Financial Statements, DuPont ROE &amp; Sensitivity Dashboard</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">FL</span>
+      <div>
+        <div class="brand-title">FINLEDGER</div>
+        <div class="brand-sub" id="entityLabel">Qingfeng Precision Co., Ltd. · CNY Millions</div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="segmented" role="tablist" aria-label="Reporting Frequency">
+        <button class="seg-btn active" data-freq="quarterly" role="tab" aria-selected="true">Quarterly (12Q)</button>
+        <button class="seg-btn" data-freq="annual" role="tab" aria-selected="false">Annual (FY)</button>
+      </div>
+
+      <label class="ctrl-group">
+        <span>Period</span>
+        <select id="periodSelect" class="select-ctrl" aria-label="Select Period"></select>
+      </label>
+
+      <span id="identityBadge" class="badge-ok">A = L + E Verified (0.00)</span>
+
+      <button id="btnScenario" class="btn" aria-expanded="false">What-If</button>
+      <button id="btnTheme" class="btn" title="Toggle Dark / Light Executive Theme">Light</button>
+      <label class="btn file-btn">
+        Import JSON
+        <input id="fileImport" type="file" accept=".json,application/json" hidden />
+      </label>
+      <button id="btnExportCsv" class="btn">Export CSV</button>
+      <button id="btnExportJson" class="btn btn-accent">Export JSON</button>
+    </div>
+  </header>
+
+  <section id="scenarioBar" class="scenario-bar hidden" aria-label="Pro-Forma What-If Sensitivity">
+    <div class="scenario-inner">
+      <span class="scenario-tag">PRO-FORMA WHAT-IF</span>
+      <label class="scen-ctrl">
+        Rev Δ <strong id="scenRevVal">0%</strong>
+        <input id="scenRev" type="range" min="-20" max="20" step="1" value="0" />
+      </label>
+      <label class="scen-ctrl">
+        COGS Ratio Δ <strong id="scenCogsVal">0.0%</strong>
+        <input id="scenCogs" type="range" min="-5" max="5" step="0.5" value="0" />
+      </label>
+      <label class="scen-ctrl">
+        OpEx Δ <strong id="scenOpexVal">0%</strong>
+        <input id="scenOpex" type="range" min="-15" max="15" step="1" value="0" />
+      </label>
+      <span id="scenImpact" class="meta-pill">Baseline (0.00 Δ NI)</span>
+      <button id="btnResetScenario" class="btn-mini">Reset</button>
+    </div>
+  </section>
+
+  <main class="container">
+    <section id="kpiStrip" class="kpi-strip" aria-label="Key Financial Indicators"></section>
+
+    <section class="charts-grid">
+      <article class="card">
+        <div class="card-head">
+          <h2>Profit Waterfall Bridge</h2>
+          <span id="waterfallBadge" class="meta-pill">Discrepancy: 0.00</span>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="waterfallCanvas" width="640" height="215"></canvas>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h2>Multi-Period Trend (Click Period · Hover Inspect)</h2>
+          <div class="legend-inline">
+            <span class="dot rev"></span>Revenue
+            <span class="dot gp"></span>Gross Profit
+            <span class="dot ni"></span>Net Income
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="trendCanvas" width="640" height="215"></canvas>
+        </div>
+      </article>
+    </section>
+
+    <section class="bottom-grid">
+      <article class="card">
+        <div class="card-head">
+          <div class="stmt-tabs" role="tablist" aria-label="Financial Statements">
+            <button class="stmt-tab active" data-stmt="income" role="tab" aria-selected="true">Income Statement (Budget vs Actual)</button>
+            <button class="stmt-tab" data-stmt="balance" role="tab" aria-selected="false">Balance Sheet</button>
+            <button class="stmt-tab" data-stmt="cashflow" role="tab" aria-selected="false">Cash Flow Statement</button>
+          </div>
+          <span class="meta-pill">Click any row for 12Q drill-down</span>
+        </div>
+        <div class="table-wrap">
+          <table class="fin-table">
+            <thead id="statementHead"></thead>
+            <tbody id="statementBody"></tbody>
+          </table>
+        </div>
+      </article>
+
+      <aside class="side-stack">
+        <article class="card">
+          <div class="card-head">
+            <h2>Interactive DuPont ROE Tree</h2>
+            <button id="btnToggleDupont" class="btn-mini">Collapse / Expand</button>
+          </div>
+          <div id="dupontContainer" class="dupont-tree"></div>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <h2 id="drillTitle">12Q Drill-Down: Revenue</h2>
+            <span id="drillStats" class="meta-pill">Actual vs Budget</span>
+          </div>
+          <div class="drill-wrap">
+            <canvas id="drillCanvas" width="460" height="126"></canvas>
+          </div>
+        </article>
+      </aside>
+    </section>
+  </main>
+
+  <div id="chartTooltip" class="chart-tooltip hidden" role="tooltip"></div>
+  <script type="module" src="/src/app.mjs"></script>
+</body>
+</html>

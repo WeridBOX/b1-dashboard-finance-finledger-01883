@@ -1,0 +1,15 @@
+{
+  "order_id": 10854,
+  "sub_code": "#01883",
+  "project": "FinLedger",
+  "requirements": [
+    { "id": "REQ-01", "round": 1, "summary": "Top KPI cards with YoY & QoQ delta indicators", "files": ["03_reference_solution/src/app.mjs", "03_reference_solution/src/finance/calculator.mjs"], "rubric_ids": ["VIS-01", "FUN-01", "QNT-02"] },
+    { "id": "REQ-02", "round": 1, "summary": "Profit waterfall bridge chart summing strictly to Net Income", "files": ["03_reference_solution/src/app.mjs", "03_reference_solution/src/finance/calculator.mjs"], "rubric_ids": ["VIS-02", "QNT-04"] },
+    { "id": "REQ-03", "round": 1, "summary": "12-quarter interactive revenue & profit trend chart", "files": ["03_reference_solution/src/app.mjs"], "rubric_ids": ["VIS-03", "FUN-02"] },
+    { "id": "REQ-04", "round": 1, "summary": "Three financial statements switcher with strict Assets = Liabilities + Equity identity", "files": ["02_inputs/financial_12q_synthetic.json", "03_reference_solution/src/app.mjs"], "rubric_ids": ["VIS-04", "FUN-03", "QNT-01"] },
+    { "id": "REQ-05", "round": 2, "summary": "Quarterly vs Annual aggregation toggle synced across all charts and tables", "files": ["03_reference_solution/src/finance/calculator.mjs", "03_reference_solution/src/app.mjs"], "rubric_ids": ["FUN-04", "QNT-05"] },
+    { "id": "REQ-06", "round": 2, "summary": "Interactive expandable DuPont ROE 3-factor decomposition tree", "files": ["03_reference_solution/src/app.mjs", "03_reference_solution/src/finance/calculator.mjs"], "rubric_ids": ["VIS-05", "FUN-05", "QNT-03"] },
+    { "id": "REQ-07", "round": 2, "summary": "Budget vs Actual variance highlighting and account drill-down drawer", "files": ["03_reference_solution/src/app.mjs"], "rubric_ids": ["VIS-06", "FUN-06", "QNT-06"] },
+    { "id": "REQ-08", "round": 2, "summary": "One-click CSV/JSON export and offline zero-CDN startup via node server.mjs", "files": ["03_reference_solution/src/app.mjs", "03_reference_solution/server.mjs"], "rubric_ids": ["VIS-07", "VIS-08", "FUN-07", "FUN-08", "QNT-07", "QNT-08"] }
+  ]
+}

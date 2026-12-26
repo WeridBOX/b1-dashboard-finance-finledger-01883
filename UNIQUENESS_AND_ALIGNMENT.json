@@ -1,0 +1,17 @@
+{
+  "order_id": 10854,
+  "sub_code": "#01883",
+  "track": "B1 Visual Coding 数据看板",
+  "scene": "财务报表",
+  "difficulty": "中等",
+  "package_dir": "b1-dashboard-finance-finledger-01883",
+  "unique_domain_signature": [
+    "Fictional precision manufacturer Qingfeng Precision (青峰精密制造) 12-quarter synthetic 3-statement dataset",
+    "Zero-discrepancy Balance Sheet (Assets == Liabilities + Equity) and Cash Flow tie-out",
+    "Profit Waterfall Bridge summing strictly to Net Income",
+    "Interactive 3-factor DuPont ROE decomposition tree",
+    "Quarterly (12Q) vs Annual (FY2024-FY2026) consolidation toggle",
+    "Budget vs Actual variance polarity highlighting and 12Q account drill-down"
+  ],
+  "non_duplication_declaration": "Authored exclusively for ClawHunt order #10854 (#01883); zero shared templates or cross-order deliverables."
+}

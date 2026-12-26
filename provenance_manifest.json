@@ -1,0 +1,78 @@
+{
+  "order_id": 10854,
+  "sub_code": "#01883",
+  "license_code": "MIT",
+  "license_assets_docs": "CC-BY-4.0",
+  "ai_training_and_derivative_authorized": true,
+  "generated_at": "2026-12-26T14:59:02.615Z",
+  "files": {
+    "01_prompt/requirement.md": {
+      "bytes": 2937,
+      "sha256": "bcae9b6ca398da96ee720a25ce37e7eb552c13fecd0e6d6819b30b1894789e2b"
+    },
+    "01_prompt/traceability.json": {
+      "bytes": 2063,
+      "sha256": "a11eda641eef96c32d5369d0d966ded3b10cbbe95ca8727b742a052ba207375e"
+    },
+    "02_inputs/generate_dataset.mjs": {
+      "bytes": 6915,
+      "sha256": "07df15a2763e6e580eada44c187aa11764dd9d15fdf56a1ea99c73ca736d0dd1"
+    },
+    "02_inputs/financial_12q_synthetic.json": {
+      "bytes": 19765,
+      "sha256": "ab9026fd1b69e0d26116f491b598cec6affa1d42539e2a6c5db832025dd0a8f4"
+    },
+    "02_inputs/accounting_formulas.md": {
+      "bytes": 1820,
+      "sha256": "ec9d32de5f8fa58b2cd201b0c7494357f0673cb3408e21c8327fabf8442db3c2"
+    },
+    "02_inputs/layout_wireframe.svg": {
+      "bytes": 3264,
+      "sha256": "17c9be6b6760a8ce69d884aa885124e1278032c971db0d8b3097ca83d56b6362"
+    },
+    "03_reference_solution/README.md": {
+      "bytes": 584,
+      "sha256": "8e5a2d85cff8678714a8e8ef42fa5f29b617d451a46212e46e220c9cb5df071a"
+    },
+    "03_reference_solution/server.mjs": {
+      "bytes": 2137,
+      "sha256": "457ade87bf6ae83590494688f5fbb57c7c63790ee0f6644110b7963ac4ee3d72"
+    },
+    "03_reference_solution/index.html": {
+      "bytes": 5329,
+      "sha256": "5721c8e67a7ac7884c5e8e46eab7e5727ae25af2c6c5ebbe0e3b06ec45c887d1"
+    },
+    "03_reference_solution/styles.css": {
+      "bytes": 9547,
+      "sha256": "3ae8c4040f670ffd6bc5b314d725e43b6b94dd1d39f04943ce5ef0fc07f433fd"
+    },
+    "03_reference_solution/src/app.mjs": {
+      "bytes": 28648,
+      "sha256": "0e1ba88808e60a8facc471e733501bbee39141a95745b72998f75d57ee5b5a95"
+    },
+    "03_reference_solution/src/finance/calculator.mjs": {
+      "bytes": 11433,
+      "sha256": "5c92e7a61b7fec7d8a9ab5ffec1b5653cfb1a690166127e9792230bcd09a2a40"
+    },
+    "03_reference_solution/tests/verify_accounting.mjs": {
+      "bytes": 7035,
+      "sha256": "263ab6c51d3fb1dd2b74a1c2c72b65a5ad96777f4cdbef07a0d3cc510245f29a"
+    },
+    "04_rubric/rubric.json": {
+      "bytes": 5926,
+      "sha256": "b3c9b1e7cf50a4537b9511e9f91f7646a92ba29176032e8ffa0b57befc47d684"
+    },
+    "04_rubric/rubric.md": {
+      "bytes": 3175,
+      "sha256": "3080692c8d50f2656e169a30ccc736cff2a05117ab227a6fca6363b60a5e7938"
+    },
+    "LICENSE_AND_PROVENANCE.md": {
+      "bytes": 1989,
+      "sha256": "4d3860aa73deca283673ba06856eb731a64d50d1b2dc7f30584f5a005408712a"
+    },
+    "UNIQUENESS_AND_ALIGNMENT.json": {
+      "bytes": 867,
+      "sha256": "65e907d3fb059c590932434bc1b27de5a13db7f2367695edbc09f6680e087892"
+    }
+  }
+}

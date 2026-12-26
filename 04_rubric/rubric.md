@@ -1,0 +1,33 @@
+# Evaluation Rubric — FinLedger (`#10854` / `#01883`)
+
+All 24 criteria are strictly binary (**Pass / Fail**) spanning Visual (8), Functional (8), and Quantitative (8) dimensions. Machine-readable definitions live in `04_rubric/rubric.json`.
+
+## 1. Visual Criteria (VIS-01 to VIS-08)
+- **VIS-01**: Top 6-card KPI strip renders cleanly at >=1280px with currency formatting and green/red YoY/QoQ deltas. (Pass/Fail)
+- **VIS-02**: Profit Waterfall Bridge plots color-coded bars (blue/teal/red) with dashed connectors and readable labels. (Pass/Fail)
+- **VIS-03**: 12-Quarter Trend chart plots Revenue, Gross Profit, and Net Income with active-period highlight. (Pass/Fail)
+- **VIS-04**: Three-statement tables align numbers right, bold summary rows, and render cleanly without overflow clipping. (Pass/Fail)
+- **VIS-05**: DuPont ROE Tree displays ROE root and 3-factor decomposition cards cleanly. (Pass/Fail)
+- **VIS-06**: Budget variance pills distinguish favorable (green) vs unfavorable (red) accurately for cost and revenue lines. (Pass/Fail)
+- **VIS-07**: Account Drill-Down canvas renders solid Actual vs dashed Budget 12Q curve clearly. (Pass/Fail)
+- **VIS-08**: Offline dark FP&A styling loads with zero external CDN requests. (Pass/Fail)
+
+## 2. Functional Criteria (FUN-01 to FUN-08)
+- **FUN-01**: Period selector dropdown synchronizes all KPIs, charts, tables, and DuPont tree. (Pass/Fail)
+- **FUN-02**: Clicking a period on the Trend canvas updates the active reporting period. (Pass/Fail)
+- **FUN-03**: Statement tabs switch cleanly across Income Statement, Balance Sheet, and Cash Flow Statement. (Pass/Fail)
+- **FUN-04**: Quarterly (12Q) vs Annual (FY) toggle consolidates 4 quarters per year and recalculates all views. (Pass/Fail)
+- **FUN-05**: DuPont Tree Collapse/Expand toggle works cleanly. (Pass/Fail)
+- **FUN-06**: Clicking an Income Statement row updates the 12Q Account Drill-Down curve. (Pass/Fail)
+- **FUN-07**: Export CSV outputs valid comma-separated variance data for the active period. (Pass/Fail)
+- **FUN-08**: Export JSON outputs valid 3-statement JSON for the active period. (Pass/Fail)
+
+## 3. Quantitative Criteria (QNT-01 to QNT-08)
+- **QNT-01**: Balance Sheet identity `Total Assets == Total Liabilities + Total Equity` holds with `0.00` discrepancy across all 12 quarters. (Pass/Fail)
+- **QNT-02**: YoY & QoQ revenue growth calculations match reference formulas within `< 1e-9`. (Pass/Fail)
+- **QNT-03**: DuPont identity `NetMargin * AssetTurnover * EquityMultiplier == ROE` holds within `< 1e-6` across all 12Q + 3FY. (Pass/Fail)
+- **QNT-04**: Profit Waterfall segments sum strictly to Net Income (`0.00` discrepancy) across all 12Q + 3FY. (Pass/Fail)
+- **QNT-05**: Annual FY2024–FY2026 sums strictly match their 4 constituent quarters. (Pass/Fail)
+- **QNT-06**: Budget variance arithmetic and cost/revenue favorability polarity pass 100% of rows. (Pass/Fail)
+- **QNT-07**: Cash Flow net change strictly reconciles quarter-over-quarter Balance Sheet ending cash (`0.00` discrepancy). (Pass/Fail)
+- **QNT-08**: `node verify_all.mjs` exits `0` with HTTP 200 cold start, SHA-256 uniqueness manifest pass, and 0 browser errors. (Pass/Fail)

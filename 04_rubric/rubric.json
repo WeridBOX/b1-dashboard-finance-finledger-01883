@@ -1,0 +1,39 @@
+{
+  "order_id": 10854,
+  "sub_code": "#01883",
+  "project": "FinLedger — Multi-Quarter Financial Statements & DuPont ROE Dashboard",
+  "scoring_mode": "binary_pass_fail",
+  "total_criteria": 24,
+  "categories": {
+    "visual": [
+      { "id": "VIS-01", "criterion": "Top 6-card KPI strip renders clearly at 1280px+ with currency formatting and green/red YoY/QoQ delta styling.", "method": "Visual inspection of headless Chromium screenshot", "pass_condition": "Yes/No" },
+      { "id": "VIS-02", "criterion": "Profit Waterfall Bridge displays color-coded total (blue), subtotal (teal), and expense (red) bars with dashed step connectors and non-overlapping labels.", "method": "Visual inspection of waterfall canvas", "pass_condition": "Yes/No" },
+      { "id": "VIS-03", "criterion": "12-Quarter Multi-Series Trend chart plots Revenue, Gross Profit, and Net Income curves with active-period column highlight.", "method": "Visual inspection of trend canvas", "pass_condition": "Yes/No" },
+      { "id": "VIS-04", "criterion": "Financial statement table aligns numeric columns right, highlights summary/total rows in bold, and avoids horizontal clipping.", "method": "Visual inspection across all 3 statement tabs", "pass_condition": "Yes/No" },
+      { "id": "VIS-05", "criterion": "DuPont ROE Tree presents ROE root card connected cleanly to Net Margin, Asset Turnover, and Equity Multiplier factor cards.", "method": "Visual inspection of DuPont card", "pass_condition": "Yes/No" },
+      { "id": "VIS-06", "criterion": "Budget variance badges visually distinguish favorable (green) vs unfavorable (red) outcomes accurately for both revenue and cost rows.", "method": "Visual inspection of Income Statement variance pills", "pass_condition": "Yes/No" },
+      { "id": "VIS-07", "criterion": "12-Quarter Account Drill-Down chart plots solid Actual vs dashed Budget history cleanly.", "method": "Click Income row and inspect drill-down canvas", "pass_condition": "Yes/No" },
+      { "id": "VIS-08", "criterion": "Dark corporate FP&A theme loads completely offline with zero external CDN dependencies or broken styles.", "method": "Offline network inspection", "pass_condition": "Yes/No" }
+    ],
+    "functional": [
+      { "id": "FUN-01", "criterion": "Period selector dropdown updates all KPIs, waterfall bridge, statement tables, and DuPont tree synchronously.", "method": "Change period dropdown and inspect DOM", "pass_condition": "Yes/No" },
+      { "id": "FUN-02", "criterion": "Clicking a period column on the Multi-Period Trend canvas switches the active period seamlessly.", "method": "Click period point on trend canvas", "pass_condition": "Yes/No" },
+      { "id": "FUN-03", "criterion": "Statement tabs switch cleanly between Income Statement, Balance Sheet, and Cash Flow Statement.", "method": "Click all 3 statement tabs", "pass_condition": "Yes/No" },
+      { "id": "FUN-04", "criterion": "Quarterly (12Q) / Annual (FY) segmented toggle consolidates 4 quarters into FY2024–FY2026 and updates all views.", "method": "Click Annual toggle and verify FY2024..FY2026", "pass_condition": "Yes/No" },
+      { "id": "FUN-05", "criterion": "DuPont ROE Tree Collapse/Expand button toggles visibility of the 3-factor decomposition branch.", "method": "Click Collapse/Expand button", "pass_condition": "Yes/No" },
+      { "id": "FUN-06", "criterion": "Clicking any Income Statement row updates the 12Q Account Drill-Down chart title and curve to that account.", "method": "Click R&D or Net Income row and inspect drill-down", "pass_condition": "Yes/No" },
+      { "id": "FUN-07", "criterion": "Export CSV downloads a valid comma-separated variance report for the active period.", "method": "Trigger Export CSV and check format", "pass_condition": "Yes/No" },
+      { "id": "FUN-08", "criterion": "Export JSON downloads the full active period 3-statement JSON snapshot.", "method": "Trigger Export JSON and validate JSON", "pass_condition": "Yes/No" }
+    ],
+    "quantitative": [
+      { "id": "QNT-01", "criterion": "Accounting identity Total Assets == Total Liabilities + Total Equity holds with 0.00 discrepancy across all 12 quarters.", "method": "Automated test QNT-BS-IDENTITY in verify_accounting.mjs", "pass_condition": "max_diff == 0.00" },
+      { "id": "QNT-02", "criterion": "2026Q4 YoY and QoQ revenue growth calculations match reference formulas within < 1e-9.", "method": "Automated test QNT-GROWTH-MATH", "pass_condition": "err < 1e-9" },
+      { "id": "QNT-03", "criterion": "DuPont 3-factor identity NetMargin * AssetTurnover * EquityMultiplier == ROE holds within < 1e-6 across all 12Q and 3FY.", "method": "Automated test QNT-DUPONT-IDENTITY", "pass_condition": "max_err < 1e-6" },
+      { "id": "QNT-04", "criterion": "Profit Waterfall Bridge segments sum strictly to Net Income with 0.00 discrepancy across all 12Q and 3FY.", "method": "Automated test QNT-WATERFALL-SUM", "pass_condition": "max_discrepancy == 0.00" },
+      { "id": "QNT-05", "criterion": "Annual FY2024–FY2026 consolidated Revenue and Net Income strictly equal the sum of their 4 constituent quarters.", "method": "Automated test QNT-ANNUAL-CONSOL", "pass_condition": "exact match" },
+      { "id": "QNT-06", "criterion": "Budget variance arithmetic and favorable/unfavorable polarity for costs vs revenues pass 100% of rows.", "method": "Automated test QNT-BUDGET-VARIANCE", "pass_condition": "9/9 rows exact" },
+      { "id": "QNT-07", "criterion": "Cash Flow net cash change strictly reconciles quarter-over-quarter Balance Sheet ending cash (0.00 error).", "method": "Automated test QNT-CASH-TIEOUT", "pass_condition": "max_diff == 0.00" },
+      { "id": "QNT-08", "criterion": "Clean-environment cold start serves HTTP 200 on all assets, passes SHA-256 uniqueness audit, and renders in headless Chromium with 0 errors.", "method": "Automated run of node verify_all.mjs", "pass_condition": "exit_code == 0" }
+    ]
+  }
+}
