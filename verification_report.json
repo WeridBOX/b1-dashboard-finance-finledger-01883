@@ -1,7 +1,7 @@
 {
   "order_id": 10854,
   "sub_code": "#01883",
-  "verified_at": "2026-12-26T14:59:02.615Z",
+  "verified_at": "2026-12-27T09:26:10.290Z",
   "node_version": "v26.14.0",
   "manifest_check": "PASS",
   "uniqueness_check": "PASS",
@@ -88,38 +88,41 @@
       {
         "endpoint": "/",
         "status": 200,
-        "bytes": 5321
+        "bytes": 5894
       },
       {
         "endpoint": "/styles.css",
         "status": 200,
-        "bytes": 9547
+        "bytes": 9927
       },
       {
         "endpoint": "/src/app.mjs",
         "status": 200,
-        "bytes": 28360
+        "bytes": 40095
       },
       {
         "endpoint": "/src/finance/calculator.mjs",
         "status": 200,
-        "bytes": 11357
+        "bytes": 11632
       },
       {
         "endpoint": "/api/dataset",
         "status": 200,
-        "bytes": 19753
+        "bytes": 20485
       }
     ],
     "quarters_loaded": 12
   },
   "headless_browser_check": {
     "browser": "chrome.exe",
-    "screenshot_bytes": 168722,
+    "screenshot_bytes": 166936,
+    "screenshot_zh_bytes": 171057,
     "identity_badge_in_dom": true,
     "quarters_in_select": true,
     "dupont_rendered": true,
     "variance_table_rendered": true,
+    "bilingual_toggle_present": true,
+    "zh_mode_verified": true,
     "pass": true
   },
   "overall_pass": true

@@ -17,3 +17,11 @@ All code (`calculator.mjs`, `app.mjs`, `server.mjs`, tests), SVG wireframes, rub
 
 ## 3. Uniqueness Guarantee
 This package is uniquely designed for Order `#10854` (`#01883` — Financial Statements Dashboard, Medium) with zero reused files from any other order. Per-file SHA-256 fingerprints are recorded in `provenance_manifest.json` and audited by `node verify_all.mjs`.
+
+---
+
+## 中文授权、来源与合规声明
+- **订单号 / 赛道场景**：`#10854`（`#01883`）· `B1 Visual Coding — 数据看板 · 财务报表 · 中等`
+- **原创与合成数据承诺**：本交付包内全部源代码、SVG 线框图、中英双语文档/评分标准及 12 季度合成财务数据集（`02_inputs/financial_12q_synthetic.json`）均专为订单 `#10854` 从零原创合成，虚构主体「青峰精密制造有限公司」不含任何真实公司财报、个人隐私（PII）、密钥或第三方受限库。
+- **许可与 AI 训练/改写授权**：全部源码采用 **MIT License**，需求提示词、合成数据、线框图、双语文档与 Rubric 采用 **CC-BY-4.0**；作者明确授予永久、全球、免版税的完整权利，允许用于 **AI 模型训练、微调、强化学习、评测及二次改写加工**。
+- **单单唯一性保障**：与任何其他订单零文件复用，全部 17 项核心文件 SHA-256 指纹写入 `provenance_manifest.json` 并由 `node verify_all.mjs` 自动审计。

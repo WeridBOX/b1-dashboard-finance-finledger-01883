@@ -118,6 +118,7 @@ async function main() {
     const chromeBin = chromeCandidates.find((p) => fs.existsSync(p));
     if (chromeBin) {
       const shotPath = path.join(__dirname, 'verification_screenshot.png');
+      const shotZhPath = path.join(__dirname, 'verification_screenshot_zh.png');
       const commonFlags = [
         '--headless=new',
         '--disable-gpu',
@@ -133,19 +134,35 @@ async function main() {
         maxBuffer: 5 * 1024 * 1024
       });
 
+      const zhUrl = `${url}/?lang=zh`;
+      await execFileAsync(chromeBin, [...commonFlags, `--screenshot=${shotZhPath}`, zhUrl], { timeout: 25000 });
+      const { stdout: domZh } = await execFileAsync(chromeBin, [...commonFlags, '--dump-dom', zhUrl], {
+        timeout: 25000,
+        maxBuffer: 5 * 1024 * 1024
+      });
+
       const shotBytes = fs.existsSync(shotPath) ? fs.statSync(shotPath).size : 0;
+      const shotZhBytes = fs.existsSync(shotZhPath) ? fs.statSync(shotZhPath).size : 0;
       const hasIdentity = dom.includes('A = L + E Verified (0.00)');
       const hasTwelveQuarters = (dom.match(/<option value="/g) || []).length === 12;
       const hasDupont = dom.includes('Return on Equity (ROE)') && dom.includes('Asset Turnover');
       const hasIncomeRows = dom.includes('Net Income (净利润)') && dom.includes('var-pill');
+      const hasLangToggle = dom.includes('id="btnLang"') && dom.includes('>中文<');
+      const zhIdentity = domZh.includes('资产=负债+权益 已校验 (0.00)');
+      const zhDupont = domZh.includes('净资产收益率 (ROE)') && domZh.includes('总资产周转率');
+      const zhWaterfall = domZh.includes('利润瀑布桥');
+      const zhToggle = domZh.includes('>EN<');
       report.headless_browser_check = {
         browser: path.basename(chromeBin),
         screenshot_bytes: shotBytes,
+        screenshot_zh_bytes: shotZhBytes,
         identity_badge_in_dom: hasIdentity,
         quarters_in_select: hasTwelveQuarters,
         dupont_rendered: hasDupont,
         variance_table_rendered: hasIncomeRows,
-        pass: shotBytes > 15000 && hasIdentity && hasTwelveQuarters && hasDupont && hasIncomeRows
+        bilingual_toggle_present: hasLangToggle,
+        zh_mode_verified: zhIdentity && zhDupont && zhWaterfall && zhToggle,
+        pass: shotBytes > 15000 && shotZhBytes > 15000 && hasIdentity && hasTwelveQuarters && hasDupont && hasIncomeRows && hasLangToggle && zhIdentity && zhDupont && zhWaterfall && zhToggle
       };
     } else {
       report.headless_browser_check = { skipped: true, reason: 'No local Chrome/Edge binary found', pass: true };
