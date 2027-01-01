@@ -4,67 +4,67 @@
   "license_code": "MIT",
   "license_assets_docs": "CC-BY-4.0",
   "ai_training_and_derivative_authorized": true,
-  "generated_at": "2026-12-27T09:26:10.290Z",
+  "generated_at": "2027-01-01T09:35:46.713Z",
   "files": {
     "01_prompt/requirement.md": {
-      "bytes": 4693,
-      "sha256": "9abe28163e3b17de0a4c9b5bef0338e4014c80f3f3b060b72ed7ad17992b4c32"
+      "bytes": 4711,
+      "sha256": "da7453a1bcd2f2afc51d9452112e03bb799344d580d313dd1f5839071c1d77ac"
     },
     "01_prompt/traceability.json": {
       "bytes": 2078,
       "sha256": "726cc550349ae858fd5e80751a53046b2f89ca651a5fb114bdb882923c7e19c5"
     },
     "02_inputs/generate_dataset.mjs": {
-      "bytes": 7094,
-      "sha256": "bea77cd7cea9f86c930532044f399c7d399c8b8e02e91c21b2c6df176ef443de"
+      "bytes": 9864,
+      "sha256": "3b939b8a9f92f735bda68c385051b3fd99e44116d5575db33e77566b8989f3d5"
     },
     "02_inputs/financial_12q_synthetic.json": {
-      "bytes": 20497,
-      "sha256": "fc13f348c141373241e3114b2c232b77bced1b90a1e2bca8ae43c71cabc45fda"
+      "bytes": 20371,
+      "sha256": "642e5578ccfa5e2dbc807d145a261a6a112eef7d1bfa992b63ecf2629c461c21"
     },
     "02_inputs/accounting_formulas.md": {
-      "bytes": 1841,
-      "sha256": "99c73f7823b71f88bac4fd1c99209415f581e1fa54241a4ba9311dc268ab01ce"
+      "bytes": 2319,
+      "sha256": "95e228b1d9a1e321f0410cd9557497b4395be7304fbbad5a68ec94a06408b7d3"
     },
     "02_inputs/layout_wireframe.svg": {
       "bytes": 3302,
       "sha256": "74c8eae062b54fc05298f35a4502fa80a57931456074017841d32750baae0ab4"
     },
     "03_reference_solution/README.md": {
-      "bytes": 1584,
-      "sha256": "499e531189c8ddfa9d22e8d277276dd4381d04a37aa5e6d9b80284a8e01f716a"
+      "bytes": 1722,
+      "sha256": "e2afe58a072e22ad6665ef85ae0dd895c7869fee4eef69195c85a66921f4674c"
     },
     "03_reference_solution/server.mjs": {
       "bytes": 2199,
       "sha256": "308a661da215634717f1437410780c325ae9ca770bbcd2cc665fd3c93bbcb4c5"
     },
     "03_reference_solution/index.html": {
-      "bytes": 5910,
-      "sha256": "1165b2c13bfe3602fb17f86ac3da128b75a849d92d61bf7692d02cf9d21df8ea"
+      "bytes": 8500,
+      "sha256": "3070f250221347acfd40379055c8aef83742e8ade666935366340b6fa022548f"
     },
     "03_reference_solution/styles.css": {
-      "bytes": 9927,
-      "sha256": "ce10ead4f6af7b606d93ce0ede2c488e7291a6d4e1ba763fd6ca2a558c2e591f"
+      "bytes": 22152,
+      "sha256": "a1665892304a302b4eb6572654f035228fd7b5f897e96577cbe281d60ce1b5a6"
     },
     "03_reference_solution/src/app.mjs": {
-      "bytes": 41604,
-      "sha256": "21e04a9830cf3d67fb4827c030ac6b994f7e2148d4febd4d85fb1ac6050063c1"
+      "bytes": 58161,
+      "sha256": "900aae0f3a64f1a6473ab22faf3eadd2fa03378a3f86e9ebe6db53b18c223dac"
     },
     "03_reference_solution/src/finance/calculator.mjs": {
-      "bytes": 11708,
-      "sha256": "94a1131004faf241d4578af2d288d12e3dd5c469a6b81b7689ed9f307591c0c6"
+      "bytes": 18096,
+      "sha256": "b46842a85c95f9e8ac6ca4e2a0351725cc7415f8da33a79bed19292b5599890c"
     },
     "03_reference_solution/tests/verify_accounting.mjs": {
-      "bytes": 7155,
-      "sha256": "441cd8fbfb28b6d1a9e27186b5a72f720e6d10b60416e29cc6f5ede3a61498bd"
+      "bytes": 12511,
+      "sha256": "979a23bdd8906038364bb1b68a225a8b27562a44b065dc300a544d4b29c014f2"
     },
     "04_rubric/rubric.json": {
       "bytes": 5965,
       "sha256": "7d91baab53834c98f443f5aeda020d69689ce5a9e864ba44fe4a5012f6f29884"
     },
     "04_rubric/rubric.md": {
-      "bytes": 6200,
-      "sha256": "201e24a8c6bc5242b3f73781e0fb8b285d8960a17bcd929c376b4eeb7f26d9f9"
+      "bytes": 6391,
+      "sha256": "ad941319fcfd6ab26e8343f923cfe05a2641ab43b79d932700a01d2cffe78486"
     },
     "LICENSE_AND_PROVENANCE.md": {
       "bytes": 3070,

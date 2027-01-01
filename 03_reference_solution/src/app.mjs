@@ -1,11 +1,11 @@
 import {
   aggregateAnnual,
-  applyScenarioAdjustments,
+  applyScenarioToSeries,
   validateDataset,
   computeKpis,
   buildWaterfallBridge,
   computeIncomeVarianceRows,
-  exportRowsToCsv,
+  buildActiveStatementCsv,
   round2
 } from './finance/calculator.mjs';
 
@@ -18,6 +18,65 @@ function detectInitialLang() {
   } catch { /* ignore storage restrictions */ }
   return 'en';
 }
+
+function detectInitialTheme() {
+  const q = new URLSearchParams(window.location.search).get('theme');
+  if (q === 'light' || q === 'dark') return q;
+  try {
+    const saved = window.localStorage.getItem('finledger_theme');
+    if (saved === 'light' || saved === 'dark') return saved;
+  } catch { /* ignore storage restrictions */ }
+  if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+    return 'dark';
+  }
+  return 'light';
+}
+
+function hasPinnedTheme() {
+  const q = new URLSearchParams(window.location.search).get('theme');
+  if (q === 'light' || q === 'dark') return true;
+  try {
+    const saved = window.localStorage.getItem('finledger_theme');
+    return saved === 'light' || saved === 'dark';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Heckbert nice-number axis scale so Y-axis ticks always fall on clean round intervals.
+ */
+function niceScale(rawMin, rawMax, desiredTicks = 5) {
+  const lo = Number.isFinite(rawMin) ? rawMin : 0;
+  let hi = Number.isFinite(rawMax) ? rawMax : 100;
+  if (hi <= lo) hi = lo + 10;
+
+  const roughStep = (hi - lo) / Math.max(1, desiredTicks);
+  const mag = Math.pow(10, Math.floor(Math.log10(roughStep)));
+  const frac = roughStep / mag;
+  let niceFrac;
+  if (frac <= 1.05) niceFrac = 1;
+  else if (frac <= 2.1) niceFrac = 2;
+  else if (frac <= 2.6) niceFrac = 2.5;
+  else if (frac <= 5.2) niceFrac = 5;
+  else niceFrac = 10;
+
+  const step = niceFrac * mag;
+  const min = Math.floor(lo / step) * step;
+  const max = Math.ceil(hi / step) * step;
+  const ticks = [];
+  for (let v = min; v <= max + step * 0.001; v += step) {
+    ticks.push(Math.round(v * 1000) / 1000);
+  }
+  return { min, max, step, ticks };
+}
+
+const cleanZero = (v) => (Math.abs(v) < 1e-9 ? 0 : v);
+const fmtFixed2 = (v) => cleanZero(v).toFixed(2);
+const fmtNum = (v) => cleanZero(Number(v)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fmtPct = (v) => v == null ? '—' : `${v >= 0 ? '+' : ''}${(v * 100).toFixed(1)}%`;
+const fmtPp = (v) => v == null ? '—' : `${v >= 0 ? '+' : ''}${(v * 100).toFixed(1)}pp`;
+const fmtRatioPct = (v) => `${(v * 100).toFixed(2)}%`;
 
 const I18N = {
   en: {
@@ -34,7 +93,7 @@ const I18N = {
     importJson: 'Import JSON',
     exportCsv: 'Export CSV',
     exportJson: 'Export JSON',
-    scenTag: 'PRO-FORMA WHAT-IF',
+    scenTag: (p) => `PRO-FORMA WHAT-IF · ${p}`,
     scenRev: 'Rev Δ',
     scenCogs: 'COGS Ratio Δ',
     scenOpex: 'OpEx Δ',
@@ -43,9 +102,16 @@ const I18N = {
     proFormaImpact: (sign, val) => `Pro-Forma NI ${sign}${val} M`,
     idVerified: (d) => `A = L + E Verified (${d})`,
     idWarn: (d) => `Balance Warning Δ ${d}`,
-    importErr: (m) => `Import Error: ${m}`,
+    importErr: (m) => `Import rejected: ${m}`,
+    importEmpty: 'Please choose a JSON file or paste dataset JSON.',
+    importDialogTitle: 'Import Financial Dataset (JSON)',
+    importDialogDesc: 'Upload a FinLedger JSON file or paste JSON below. Every quarter is validated for positive balance-sheet accounts and exact Assets = Liabilities + Equity reconciliation before loading.',
+    importFileLabel: 'Choose JSON File',
+    importPasteLabel: 'Or Paste Dataset JSON',
+    importCancel: 'Cancel',
+    importApply: 'Validate & Load',
     waterfallTitle: 'Profit Waterfall Bridge',
-    waterfallBadge: (p, pf, d) => `${p}${pf ? ' [Pro-Forma]' : ''} · Sum Discrepancy: ${d}`,
+    waterfallBadge: (p, pf, d) => `${p}${pf ? ' [Pro-Forma]' : ''} · Sum Δ ${d}`,
     trendTitle: 'Multi-Period Trend (Click Period · Hover Inspect)',
     legendRev: 'Revenue',
     legendGp: 'Gross Profit',
@@ -53,7 +119,10 @@ const I18N = {
     tabIncome: 'Income Statement (Budget vs Actual)',
     tabBalance: 'Balance Sheet',
     tabCashflow: 'Cash Flow Statement',
-    stmtHint: 'Click any row for 12Q drill-down',
+    stmtHintIncome: 'Click any row for 12Q drill-down',
+    stmtHintBalance: 'Double-entry closed · All lines > 0',
+    stmtHintCashflow: 'Indirect OCF reconciled to Ending Cash',
+    stmtFooter: (bs, cf) => `<span><strong>${bs.period || ''}</strong> Balance Check: <strong>A ${bs.a}</strong> = L ${bs.l} + E ${bs.e}</span><span>Ending Cash: <strong>${cf.cash}</strong> · ΔWC: ${cf.wc}</span>`,
     dupontTitle: 'Interactive DuPont ROE Tree',
     toggleDupont: 'Collapse / Expand',
     kpiRev: 'Revenue',
@@ -64,9 +133,9 @@ const I18N = {
     kpiRoeA: 'Full-Year ROE',
     kpiOcf: 'Operating Cash Flow',
     margin: 'Margin',
+    roa: 'ROA',
     yoy: 'YoY',
     qoq: 'QoQ',
-    dupontErr: 'DuPont Err',
     wfLabels: {
       revenue: 'Revenue',
       cogs: '- COGS',
@@ -98,10 +167,12 @@ const I18N = {
       currentAssets: 'Total Current Assets (流动资产合计)',
       ppe: 'Property, Plant & Equipment (固定资产)',
       intangibleAssets: 'Intangible Assets (无形资产)',
+      nonCurrentAssets: 'Total Non-Current Assets (非流动资产合计)',
       totalAssets: 'Total Assets (资产总计)',
       accountsPayable: 'Accounts Payable (应付账款)',
       shortTermDebt: 'Short-Term Debt (短期借款)',
       accruedLiabilities: 'Accrued Liabilities (应付及其他流动负债)',
+      currentLiabilities: 'Total Current Liabilities (流动负债合计)',
       longTermDebt: 'Long-Term Debt (长期借款)',
       totalLiabilities: 'Total Liabilities (负债合计)',
       paidInCapital: 'Paid-in Capital (实收资本)',
@@ -130,9 +201,9 @@ const I18N = {
     dpAnnRev: 'Ann. Rev',
     dpAssets: 'Assets',
     dpEquity: 'Equity',
-    dpIdentity: 'Identity Δ',
+    dpReconciled: 'Reconciled',
     drillPrefix: '12Q Drill-Down',
-    drillStats: (p, a, b) => `${p} Actual ${a} vs Budget ${b}`,
+    drillStats: (p, a, b) => `${p} · Actual ${a} vs Budget ${b}`,
     ttAmount: 'Amount',
     ttRevShare: '% of Rev',
     ttRunEnd: 'Running End',
@@ -155,7 +226,7 @@ const I18N = {
     importJson: '导入 JSON',
     exportCsv: '导出 CSV',
     exportJson: '导出 JSON',
-    scenTag: '模拟敏感性推演',
+    scenTag: (p) => `模拟敏感性推演 · ${p}`,
     scenRev: '营收变动',
     scenCogs: '成本率变动',
     scenOpex: '费用变动',
@@ -164,9 +235,16 @@ const I18N = {
     proFormaImpact: (sign, val) => `模拟净利润 ${sign}${val} 百万`,
     idVerified: (d) => `资产=负债+权益 已校验 (${d})`,
     idWarn: (d) => `资产负债不平 Δ ${d}`,
-    importErr: (m) => `导入失败: ${m}`,
+    importErr: (m) => `导入已拦截：${m}`,
+    importEmpty: '请选择 JSON 文件或粘贴财务数据集 JSON。',
+    importDialogTitle: '导入财务数据集 (JSON)',
+    importDialogDesc: '上传 FinLedger JSON 文件或在下方粘贴 JSON。系统将校验全季度资产负债非负性与「资产 = 负债 + 权益」零误差配平后再加载。',
+    importFileLabel: '选择 JSON 文件',
+    importPasteLabel: '或直接粘贴数据集 JSON',
+    importCancel: '取消',
+    importApply: '校验并加载',
     waterfallTitle: '利润瀑布桥 (Profit Waterfall)',
-    waterfallBadge: (p, pf, d) => `${p}${pf ? ' [模拟情景]' : ''} · 加总误差: ${d}`,
+    waterfallBadge: (p, pf, d) => `${p}${pf ? ' [模拟情景]' : ''} · 加总差额 ${d}`,
     trendTitle: '多期趋势联动 (点击切换报告期 · 悬停查看明细)',
     legendRev: '营业收入',
     legendGp: '毛利',
@@ -174,7 +252,10 @@ const I18N = {
     tabIncome: '利润表 (预算 vs 实际)',
     tabBalance: '资产负债表',
     tabCashflow: '现金流量表',
-    stmtHint: '点击任意科目下钻 12 季趋势',
+    stmtHintIncome: '点击任意科目下钻 12 季趋势',
+    stmtHintBalance: '复式记账闭合 · 全科目严格为正',
+    stmtHintCashflow: '经营现金流与期末现金严格勾稽',
+    stmtFooter: (bs, cf) => `<span><strong>${bs.period || ''}</strong> 复式勾稽：<strong>总资产 ${bs.a}</strong> = 负债 ${bs.l} + 权益 ${bs.e}</span><span>期末现金 <strong>${cf.cash}</strong> · ΔWC ${cf.wc}</span>`,
     dupontTitle: '交互式杜邦 ROE 拆解树',
     toggleDupont: '折叠 / 展开',
     kpiRev: '营业收入',
@@ -185,9 +266,9 @@ const I18N = {
     kpiRoeA: '全年度净资产收益率 (ROE)',
     kpiOcf: '经营活动现金流',
     margin: '利润率',
+    roa: '总资产报酬率',
     yoy: '同比',
     qoq: '环比',
-    dupontErr: '杜邦误差',
     wfLabels: {
       revenue: '营业收入',
       cogs: '- 营业成本',
@@ -219,10 +300,12 @@ const I18N = {
       currentAssets: '流动资产合计 (Total Current Assets)',
       ppe: '固定资产 (PP&E)',
       intangibleAssets: '无形资产 (Intangible Assets)',
+      nonCurrentAssets: '非流动资产合计 (Non-Current Assets)',
       totalAssets: '资产总计 (Total Assets)',
       accountsPayable: '应付账款 (Accounts Payable)',
       shortTermDebt: '短期借款 (Short-Term Debt)',
       accruedLiabilities: '应付及其他流动负债 (Accrued Liabilities)',
+      currentLiabilities: '流动负债合计 (Current Liabilities)',
       longTermDebt: '长期借款 (Long-Term Debt)',
       totalLiabilities: '负债合计 (Total Liabilities)',
       paidInCapital: '实收资本 (Paid-in Capital)',
@@ -251,9 +334,9 @@ const I18N = {
     dpAnnRev: '年化营收',
     dpAssets: '总资产',
     dpEquity: '净资产',
-    dpIdentity: '恒等误差 Δ',
+    dpReconciled: '已校验配平',
     drillPrefix: '12 季科目下钻',
-    drillStats: (p, a, b) => `${p} 实际 ${a} vs 预算 ${b}`,
+    drillStats: (p, a, b) => `${p} · 实际 ${a} vs 预算 ${b}`,
     ttAmount: '金额',
     ttRevShare: '占营收比',
     ttRunEnd: '累计结余',
@@ -272,7 +355,9 @@ const state = {
   periodIdx: 11,
   statement: 'income',
   dupontExpanded: true,
-  theme: 'dark',
+  dupontBranches: { margin: true, turnover: true, leverage: true },
+  theme: detectInitialTheme(),
+  themePinned: hasPinnedTheme(),
   lang: detectInitialLang(),
   scenario: { revDeltaPct: 0, cogsRatioDeltaPct: 0, opexDeltaPct: 0 },
   drillKey: 'revenue',
@@ -281,7 +366,8 @@ const state = {
   drillHitboxes: [],
   hoverTrendIdx: null,
   hoverWfIdx: null,
-  hoverDrillIdx: null
+  hoverDrillIdx: null,
+  lastExport: null
 };
 
 const els = {
@@ -291,6 +377,7 @@ const els = {
   periodLabel: document.getElementById('periodLabel'),
   periodSelect: document.getElementById('periodSelect'),
   identityBadge: document.getElementById('identityBadge'),
+  globalAlert: document.getElementById('globalAlert'),
   kpiStrip: document.getElementById('kpiStrip'),
   waterfallTitle: document.getElementById('waterfallTitle'),
   waterfallBadge: document.getElementById('waterfallBadge'),
@@ -304,8 +391,10 @@ const els = {
   tabBalance: document.getElementById('tabBalance'),
   tabCashflow: document.getElementById('tabCashflow'),
   stmtHint: document.getElementById('stmtHint'),
+  stmtTableCaption: document.getElementById('stmtTableCaption'),
   statementHead: document.getElementById('statementHead'),
   statementBody: document.getElementById('statementBody'),
+  stmtFooter: document.getElementById('stmtFooter'),
   dupontTitle: document.getElementById('dupontTitle'),
   dupontContainer: document.getElementById('dupontContainer'),
   btnToggleDupont: document.getElementById('btnToggleDupont'),
@@ -328,17 +417,62 @@ const els = {
   btnResetScenario: document.getElementById('btnResetScenario'),
   btnLang: document.getElementById('btnLang'),
   btnTheme: document.getElementById('btnTheme'),
-  btnImportText: document.getElementById('btnImportText'),
+  btnImportOpen: document.getElementById('btnImportOpen'),
+  importDialog: document.getElementById('importDialog'),
+  importDialogTitle: document.getElementById('importDialogTitle'),
+  importDialogDesc: document.getElementById('importDialogDesc'),
+  importFileLabel: document.getElementById('importFileLabel'),
+  importPasteLabel: document.getElementById('importPasteLabel'),
   fileImport: document.getElementById('fileImport'),
+  importJsonText: document.getElementById('importJsonText'),
+  importAlert: document.getElementById('importAlert'),
+  btnImportCancel: document.getElementById('btnImportCancel'),
+  btnImportCloseX: document.getElementById('btnImportCloseX'),
+  btnImportApply: document.getElementById('btnImportApply'),
   btnExportCsv: document.getElementById('btnExportCsv'),
   btnExportJson: document.getElementById('btnExportJson'),
   tooltip: document.getElementById('chartTooltip')
 };
 
 const t = () => I18N[state.lang] || I18N.en;
-const fmtNum = (v) => Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const fmtPct = (v) => v == null ? '—' : `${v >= 0 ? '+' : ''}${(v * 100).toFixed(1)}%`;
-const fmtRatioPct = (v) => `${(v * 100).toFixed(2)}%`;
+
+function applyTheme(theme, persist = false) {
+  state.theme = theme === 'light' ? 'light' : 'dark';
+  const meta = document.querySelector('meta[name="color-scheme"]');
+  if (persist) {
+    state.themePinned = true;
+    if (meta) meta.content = state.theme;
+    document.documentElement.setAttribute('data-theme', state.theme);
+    try { window.localStorage.setItem('finledger_theme', state.theme); } catch { /* ignore */ }
+  } else if (state.themePinned) {
+    if (meta) meta.content = state.theme;
+    document.documentElement.setAttribute('data-theme', state.theme);
+  }
+  if (els.btnTheme) {
+    const tr = t();
+    els.btnTheme.textContent = state.theme === 'dark' ? tr.themeLight : tr.themeDark;
+  }
+}
+
+function showGlobalAlert(msg) {
+  if (!msg) {
+    els.globalAlert.textContent = '';
+    els.globalAlert.classList.add('hidden');
+    return;
+  }
+  els.globalAlert.textContent = msg;
+  els.globalAlert.classList.remove('hidden');
+}
+
+function showDialogAlert(msg) {
+  if (!msg) {
+    els.importAlert.textContent = '';
+    els.importAlert.classList.add('hidden');
+    return;
+  }
+  els.importAlert.textContent = msg;
+  els.importAlert.classList.remove('hidden');
+}
 
 function currentDrillLabel() {
   return t().incLabels[state.drillKey] || state.drillKey;
@@ -355,6 +489,20 @@ function updateEntityLabel() {
   }
 }
 
+function updateStatementMeta() {
+  const tr = t();
+  if (state.statement === 'balance') {
+    els.stmtHint.textContent = tr.stmtHintBalance;
+    els.stmtTableCaption.textContent = tr.tabBalance;
+  } else if (state.statement === 'cashflow') {
+    els.stmtHint.textContent = tr.stmtHintCashflow;
+    els.stmtTableCaption.textContent = tr.tabCashflow;
+  } else {
+    els.stmtHint.textContent = tr.stmtHintIncome;
+    els.stmtTableCaption.textContent = tr.tabIncome;
+  }
+}
+
 function applyLanguage() {
   const tr = t();
   document.documentElement.lang = state.lang === 'zh' ? 'zh-CN' : 'en';
@@ -366,10 +514,9 @@ function applyLanguage() {
   els.btnScenario.textContent = tr.whatIf;
   els.btnLang.textContent = tr.langBtn;
   els.btnTheme.textContent = state.theme === 'dark' ? tr.themeLight : tr.themeDark;
-  els.btnImportText.textContent = tr.importJson;
+  els.btnImportOpen.textContent = tr.importJson;
   els.btnExportCsv.textContent = tr.exportCsv;
   els.btnExportJson.textContent = tr.exportJson;
-  els.scenTag.textContent = tr.scenTag;
   els.scenRevLabel.textContent = tr.scenRev;
   els.scenCogsLabel.textContent = tr.scenCogs;
   els.scenOpexLabel.textContent = tr.scenOpex;
@@ -382,28 +529,37 @@ function applyLanguage() {
   els.tabIncome.textContent = tr.tabIncome;
   els.tabBalance.textContent = tr.tabBalance;
   els.tabCashflow.textContent = tr.tabCashflow;
-  els.stmtHint.textContent = tr.stmtHint;
   els.dupontTitle.textContent = tr.dupontTitle;
   els.btnToggleDupont.textContent = tr.toggleDupont;
+  els.importDialogTitle.textContent = tr.importDialogTitle;
+  els.importDialogDesc.textContent = tr.importDialogDesc;
+  els.importFileLabel.textContent = tr.importFileLabel;
+  els.importPasteLabel.textContent = tr.importPasteLabel;
+  els.btnImportCancel.textContent = tr.importCancel;
+  els.btnImportApply.textContent = tr.importApply;
+  updateStatementMeta();
 }
 
 function getPalette() {
   const s = getComputedStyle(document.documentElement);
   return {
-    bg: s.getPropertyValue('--bg').trim() || '#0d1117',
-    grid: s.getPropertyValue('--grid').trim() || '#1f2833',
-    text: s.getPropertyValue('--text').trim() || '#e6edf3',
-    muted: s.getPropertyValue('--muted').trim() || '#8b949e',
-    blue: s.getPropertyValue('--blue').trim() || '#58a6ff',
+    bg: s.getPropertyValue('--surface').trim() || '#111c25',
+    grid: s.getPropertyValue('--grid').trim() || '#1e3140',
+    border: s.getPropertyValue('--border').trim() || '#5c7386',
+    text: s.getPropertyValue('--text').trim() || '#f1f5f7',
+    muted: s.getPropertyValue('--muted').trim() || '#a2b6c7',
+    accent: s.getPropertyValue('--accent').trim() || '#e5b95c',
+    blue: s.getPropertyValue('--blue').trim() || '#5cb8eb',
     teal: s.getPropertyValue('--teal').trim() || '#2dd4bf',
-    amber: s.getPropertyValue('--amber').trim() || '#f59e0b',
-    red: s.getPropertyValue('--red').trim() || '#f85149'
+    amber: s.getPropertyValue('--amber').trim() || '#f0b94b',
+    red: s.getPropertyValue('--red').trim() || '#ff7a8a',
+    tintBlue: s.getPropertyValue('--tint-blue').trim() || 'rgba(92, 184, 235, 0.14)'
   };
 }
 
 function activeList() {
   const base = state.freq === 'quarterly' ? state.quarters : state.annuals;
-  return base.map((r) => applyScenarioAdjustments(r, state.scenario));
+  return applyScenarioToSeries(base, state.periodIdx, state.scenario);
 }
 
 function activeBaseRecord() {
@@ -462,10 +618,11 @@ function renderAll() {
 
   const balanced = Math.abs(kpis.balanceIdentityDiff) < 1e-6;
   els.identityBadge.textContent = balanced
-    ? tr.idVerified(kpis.balanceIdentityDiff.toFixed(2))
-    : tr.idWarn(kpis.balanceIdentityDiff.toFixed(2));
+    ? tr.idVerified(fmtFixed2(kpis.balanceIdentityDiff))
+    : tr.idWarn(fmtFixed2(kpis.balanceIdentityDiff));
   els.identityBadge.classList.toggle('badge-warn', !balanced);
-  els.waterfallBadge.textContent = tr.waterfallBadge(rec.period, rec.isProForma, wf.discrepancy.toFixed(2));
+  els.waterfallBadge.textContent = tr.waterfallBadge(rec.period, rec.isProForma, fmtFixed2(wf.discrepancy));
+  els.scenTag.textContent = tr.scenTag(rec.period);
 
   const niDelta = round2(rec.incomeStatement.netIncome - baseRec.incomeStatement.netIncome);
   els.scenImpact.textContent = rec.isProForma
@@ -482,18 +639,27 @@ function renderAll() {
 
 function renderKpis(k) {
   const tr = t();
+  const roeYoy = k.dupont.roeDeltaYoy;
+  const roeQoq = k.dupont.roeDeltaQoq;
   const cards = [
     { label: tr.kpiRev, value: fmtNum(k.revenue), yoy: k.yoy?.revenue, qoq: k.qoq?.revenue },
-    { label: tr.kpiGp, value: `${fmtNum(k.grossProfit)}`, sub: `${tr.margin} ${fmtRatioPct(k.grossMargin)}`, yoy: k.yoy?.grossProfit },
+    { label: tr.kpiGp, value: fmtNum(k.grossProfit), sub: `${tr.margin} ${fmtRatioPct(k.grossMargin)}`, yoy: k.yoy?.grossProfit },
     { label: tr.kpiOp, value: fmtNum(k.operatingIncome), sub: `${tr.margin} ${fmtRatioPct(k.operatingMargin)}`, yoy: k.yoy?.operatingIncome },
     { label: tr.kpiNi, value: fmtNum(k.netIncome), sub: `${tr.margin} ${fmtRatioPct(k.netMargin)}`, yoy: k.yoy?.netIncome },
-    { label: state.freq === 'quarterly' ? tr.kpiRoeQ : tr.kpiRoeA, value: fmtRatioPct(k.dupont.roe), sub: `${tr.dupontErr} ${k.dupont.roeIdentityErr.toExponential(0)}` },
+    {
+      label: state.freq === 'quarterly' ? tr.kpiRoeQ : tr.kpiRoeA,
+      value: fmtRatioPct(k.dupont.roe),
+      sub: `${tr.roa} ${fmtRatioPct(k.roa)}`,
+      ppYoy: roeYoy,
+      ppQoq: roeQoq
+    },
     { label: tr.kpiOcf, value: fmtNum(k.operatingCashFlow), yoy: k.yoy?.operatingCashFlow, qoq: k.qoq?.operatingCashFlow }
   ];
 
   els.kpiStrip.innerHTML = cards.map((c) => {
     const yoyClass = c.yoy == null ? 'delta-muted' : (c.yoy >= 0 ? 'delta-pos' : 'delta-neg');
     const qoqClass = c.qoq == null ? 'delta-muted' : (c.qoq >= 0 ? 'delta-pos' : 'delta-neg');
+    const ppYoyClass = c.ppYoy == null ? 'delta-muted' : (c.ppYoy >= 0 ? 'delta-pos' : 'delta-neg');
     return `
       <div class="kpi-card">
         <div class="kpi-label">${c.label}</div>
@@ -501,6 +667,7 @@ function renderKpis(k) {
         <div class="kpi-deltas">
           ${c.yoy !== undefined ? `<span class="${yoyClass}">${tr.yoy} ${fmtPct(c.yoy)}</span>` : ''}
           ${c.qoq !== undefined ? `<span class="${qoqClass}">${tr.qoq} ${fmtPct(c.qoq)}</span>` : ''}
+          ${c.ppYoy !== undefined ? `<span class="${ppYoyClass}">${tr.yoy} ${fmtPp(c.ppYoy)}</span>` : ''}
           ${c.sub ? `<span class="delta-muted">${c.sub}</span>` : ''}
         </div>
       </div>`;
@@ -521,24 +688,25 @@ function setupCanvas(canvas, w, h) {
 
 function drawWaterfall(wf, totalRev) {
   const tr = t();
-  const W = 640, H = 215;
+  const W = 640, H = 206;
   const { ctx, pal } = setupCanvas(els.waterfallCanvas, W, H);
-  const pad = { l: 46, r: 14, t: 22, b: 30 };
+  const pad = { l: 50, r: 16, t: 22, b: 30 };
   const pw = W - pad.l - pad.r;
   const ph = H - pad.t - pad.b;
-  const maxVal = Math.max(...wf.segments.map((s) => Math.max(s.start, s.end, 1))) * 1.15;
-  const mapY = (v) => pad.t + ((maxVal - v) / maxVal) * ph;
+
+  const rawMax = Math.max(...wf.segments.map((s) => Math.max(s.start, s.end, 1))) * 1.08;
+  const yScale = niceScale(0, rawMax, 5);
+  const mapY = (v) => pad.t + ((yScale.max - v) / Math.max(1e-6, yScale.max - yScale.min)) * ph;
 
   ctx.strokeStyle = pal.grid;
   ctx.lineWidth = 1;
-  for (let i = 0; i <= 4; i++) {
-    const val = (maxVal * i) / 4;
+  for (const val of yScale.ticks) {
     const y = mapY(val);
     ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(pad.l + pw, y); ctx.stroke();
     ctx.fillStyle = pal.muted;
-    ctx.font = '10px monospace';
+    ctx.font = '10px "Cascadia Mono", Consolas, monospace';
     ctx.textAlign = 'right';
-    ctx.fillText(val.toFixed(0), pad.l - 6, y + 3);
+    ctx.fillText(String(val), pad.l - 7, y + 3.5);
   }
 
   const slotW = pw / wf.segments.length;
@@ -566,51 +734,75 @@ function drawWaterfall(wf, totalRev) {
     if (i < wf.segments.length - 1) {
       const nextCx = pad.l + (i + 1.5) * slotW;
       const connY = mapY(seg.end);
-      ctx.strokeStyle = 'rgba(139, 148, 158, 0.45)';
+      ctx.strokeStyle = pal.border;
+      ctx.globalAlpha = 0.55;
       ctx.setLineDash([3, 3]);
       ctx.beginPath(); ctx.moveTo(cx + barW / 2, connY); ctx.lineTo(nextCx - barW / 2, connY); ctx.stroke();
       ctx.setLineDash([]);
+      ctx.globalAlpha = 1.0;
     }
 
     ctx.fillStyle = pal.text;
-    ctx.font = '10px monospace';
+    ctx.font = '10px "Cascadia Mono", Consolas, monospace';
     ctx.textAlign = 'center';
-    ctx.fillText(seg.value.toFixed(1), cx, yTop - 5);
+    ctx.fillText(seg.value.toFixed(1), cx, Math.max(pad.t - 6, yTop - 5));
 
-    ctx.fillStyle = isHov ? pal.blue : pal.muted;
-    ctx.font = '10px "Microsoft YaHei", "PingFang SC", sans-serif';
+    ctx.fillStyle = isHov ? pal.accent : pal.muted;
+    ctx.font = '10px "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif';
     ctx.fillText(displayLabel, cx, H - 10);
 
-    state.wfHitboxes.push({ idx: i, x0: cx - barW / 2 - 4, x1: cx + barW / 2 + 4, seg, displayLabel, revShare: (seg.value / Math.max(totalRev, 1e-6)) * 100 });
+    state.wfHitboxes.push({
+      idx: i,
+      x0: cx - barW / 2 - 4,
+      x1: cx + barW / 2 + 4,
+      seg,
+      displayLabel,
+      revShare: (seg.value / Math.max(totalRev, 1e-6)) * 100
+    });
   });
 }
 
 function drawTrend() {
   const list = activeList();
-  const W = 640, H = 215;
+  const W = 640, H = 206;
   const { ctx, pal } = setupCanvas(els.trendCanvas, W, H);
-  const pad = { l: 46, r: 18, t: 18, b: 30 };
+  const pad = { l: 50, r: 20, t: 18, b: 30 };
   const pw = W - pad.l - pad.r;
   const ph = H - pad.t - pad.b;
+  const innerPad = 24;
+  const plotLeft = pad.l;
+  const plotRight = pad.l + pw;
 
-  const maxRev = Math.max(...list.map((r) => r.incomeStatement.revenue), 1) * 1.15;
-  const mapX = (i) => list.length === 1 ? pad.l + pw / 2 : pad.l + (i / (list.length - 1)) * pw;
-  const mapY = (v) => pad.t + ((maxRev - v) / maxRev) * ph;
+  const rawMax = Math.max(...list.map((r) => r.incomeStatement.revenue), 1) * 1.08;
+  const yScale = niceScale(0, rawMax, 5);
+  const mapX = (i) => list.length === 1
+    ? plotLeft + pw / 2
+    : plotLeft + innerPad + (i / (list.length - 1)) * (pw - 2 * innerPad);
+  const mapY = (v) => pad.t + ((yScale.max - v) / Math.max(1e-6, yScale.max - yScale.min)) * ph;
 
   ctx.strokeStyle = pal.grid;
-  for (let i = 0; i <= 4; i++) {
-    const val = (maxRev * i) / 4;
+  ctx.lineWidth = 1;
+  for (const val of yScale.ticks) {
     const y = mapY(val);
-    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(pad.l + pw, y); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(plotLeft, y); ctx.lineTo(plotRight, y); ctx.stroke();
     ctx.fillStyle = pal.muted;
-    ctx.font = '10px monospace';
+    ctx.font = '10px "Cascadia Mono", Consolas, monospace';
     ctx.textAlign = 'right';
-    ctx.fillText(val.toFixed(0), pad.l - 6, y + 3);
+    ctx.fillText(String(val), plotLeft - 7, y + 3.5);
   }
 
+  // Active-period highlight bar clamped strictly inside [plotLeft, plotRight]
   const selX = mapX(state.periodIdx);
-  ctx.fillStyle = 'rgba(88, 166, 255, 0.13)';
-  ctx.fillRect(selX - 16, pad.t, 32, ph);
+  const stepX = list.length > 1 ? (pw - 2 * innerPad) / (list.length - 1) : 44;
+  const hlW = Math.min(32, Math.max(18, stepX * 0.72));
+  const hlLeft = Math.max(plotLeft, Math.min(plotRight - hlW, selX - hlW / 2));
+  ctx.fillStyle = pal.tintBlue;
+  ctx.fillRect(hlLeft, pad.t, hlW, ph);
+  ctx.strokeStyle = pal.accent;
+  ctx.globalAlpha = 0.5;
+  ctx.lineWidth = 1;
+  ctx.strokeRect(hlLeft + 0.5, pad.t + 0.5, hlW - 1, ph - 1);
+  ctx.globalAlpha = 1.0;
 
   if (state.hoverTrendIdx !== null && state.hoverTrendIdx < list.length) {
     const hx = mapX(state.hoverTrendIdx);
@@ -643,15 +835,20 @@ function drawTrend() {
       ctx.beginPath();
       ctx.arc(x, y, active ? 4.5 : 2.8, 0, Math.PI * 2);
       ctx.fill();
+      if (active) {
+        ctx.strokeStyle = s.color;
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+      }
     });
   }
 
   state.trendHitboxes = [];
-  ctx.font = '9.5px monospace';
+  ctx.font = '9.5px "Cascadia Mono", Consolas, monospace';
   ctx.textAlign = 'center';
   list.forEach((r, i) => {
     const x = mapX(i);
-    ctx.fillStyle = i === state.periodIdx ? pal.blue : pal.muted;
+    ctx.fillStyle = i === state.periodIdx ? pal.accent : pal.muted;
     ctx.fillText(r.period, x, H - 10);
     state.trendHitboxes.push({ idx: i, x, rec: r });
   });
@@ -659,14 +856,16 @@ function drawTrend() {
 
 function renderStatementTable(rec) {
   const tr = t();
+  updateStatementMeta();
+
   if (state.statement === 'income') {
-    els.statementHead.innerHTML = `<tr>${tr.incHeaders.map((h) => `<th>${h}</th>`).join('')}</tr>`;
+    els.statementHead.innerHTML = `<tr>${tr.incHeaders.map((h) => `<th scope="col">${h}</th>`).join('')}</tr>`;
     const rows = computeIncomeVarianceRows(rec);
     els.statementBody.innerHTML = rows.map((r) => {
       const displayLabel = tr.incLabels[r.key] || r.label;
       return `
-      <tr class="clickable${r.bold ? ' row-bold' : ''}${state.drillKey === r.key ? ' selected-row' : ''}" data-key="${r.key}">
-        <td>${displayLabel}</td>
+      <tr class="clickable${r.bold ? ' row-bold' : ''}${state.drillKey === r.key ? ' selected-row' : ''}" data-key="${r.key}" tabindex="0" aria-selected="${state.drillKey === r.key ? 'true' : 'false'}">
+        <th scope="row">${displayLabel}</th>
         <td>${fmtNum(r.actual)}</td>
         <td>${fmtNum(r.budget)}</td>
         <td><span class="var-pill ${r.favorable ? 'var-fav' : 'var-unfav'}">${r.variance >= 0 ? '+' : ''}${fmtNum(r.variance)}</span></td>
@@ -675,10 +874,17 @@ function renderStatementTable(rec) {
     }).join('');
 
     els.statementBody.querySelectorAll('tr.clickable').forEach((rowEl) => {
-      rowEl.addEventListener('click', () => {
+      const activate = () => {
         state.drillKey = rowEl.dataset.key;
         renderStatementTable(rec);
         drawDrilldown();
+      };
+      rowEl.addEventListener('click', activate);
+      rowEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          activate();
+        }
       });
     });
   } else if (state.statement === 'balance') {
@@ -690,20 +896,22 @@ function renderStatementTable(rec) {
       ['currentAssets', bs.currentAssets, true],
       ['ppe', bs.ppe, false],
       ['intangibleAssets', bs.intangibleAssets, false],
+      ['nonCurrentAssets', bs.nonCurrentAssets, true],
       ['totalAssets', bs.totalAssets, true],
       ['accountsPayable', bs.accountsPayable, false],
       ['shortTermDebt', bs.shortTermDebt, false],
       ['accruedLiabilities', bs.accruedLiabilities, false],
+      ['currentLiabilities', bs.currentLiabilities, true],
       ['longTermDebt', bs.longTermDebt, false],
       ['totalLiabilities', bs.totalLiabilities, true],
       ['paidInCapital', bs.paidInCapital, false],
       ['retainedEarnings', bs.retainedEarnings, false],
       ['totalEquity', bs.totalEquity, true]
     ];
-    els.statementHead.innerHTML = `<tr>${tr.bsHeaders.map((h) => `<th>${h}</th>`).join('')}</tr>`;
+    els.statementHead.innerHTML = `<tr>${tr.bsHeaders.map((h) => `<th scope="col">${h}</th>`).join('')}</tr>`;
     els.statementBody.innerHTML = rows.map(([key, val, bold]) => `
       <tr class="${bold ? 'row-bold' : ''}">
-        <td>${tr.bsLabels[key]}</td>
+        <th scope="row">${tr.bsLabels[key]}</th>
         <td>${fmtNum(val)}</td>
         <td>${((val / bs.totalAssets) * 100).toFixed(1)}%</td>
       </tr>`).join('');
@@ -722,66 +930,168 @@ function renderStatementTable(rec) {
       ['netCashChange', cf.netCashChange, true],
       ['endingCash', cf.endingCash, true]
     ];
-    els.statementHead.innerHTML = `<tr>${tr.cfHeaders.map((h) => `<th>${h}</th>`).join('')}</tr>`;
+    els.statementHead.innerHTML = `<tr>${tr.cfHeaders.map((h) => `<th scope="col">${h}</th>`).join('')}</tr>`;
     els.statementBody.innerHTML = rows.map(([key, val, bold]) => `
       <tr class="${bold ? 'row-bold' : ''}">
-        <td>${tr.cfLabels[key]}</td>
+        <th scope="row">${tr.cfLabels[key]}</th>
         <td>${fmtNum(val)}</td>
       </tr>`).join('');
+  }
+
+  if (els.stmtFooter) {
+    const bs = rec.balanceSheet;
+    const cf = rec.cashFlow;
+    const wcStr = `${cf.workingCapChange >= 0 ? '+' : ''}${fmtNum(cf.workingCapChange)}`;
+    els.stmtFooter.innerHTML = tr.stmtFooter(
+      { period: rec.period, a: fmtNum(bs.totalAssets), l: fmtNum(bs.totalLiabilities), e: fmtNum(bs.totalEquity) },
+      { cash: fmtNum(cf.endingCash), wc: wcStr }
+    );
   }
 }
 
 function renderDupont(k) {
   const tr = t();
   const dp = k.dupont;
+  els.btnToggleDupont.setAttribute('aria-expanded', String(state.dupontExpanded));
+
+  const branches = [
+    {
+      id: 'margin',
+      title: tr.dpNetMargin,
+      value: fmtRatioPct(dp.netMargin),
+      topLabel: tr.dpAnnNi,
+      topVal: fmtNum(dp.annNetIncome),
+      botLabel: tr.dpAnnRev,
+      botVal: fmtNum(dp.annRevenue)
+    },
+    {
+      id: 'turnover',
+      title: tr.dpAssetTurnover,
+      value: `${dp.assetTurnover.toFixed(3)}×`,
+      topLabel: tr.dpAnnRev,
+      topVal: fmtNum(dp.annRevenue),
+      botLabel: tr.dpAssets,
+      botVal: fmtNum(dp.totalAssets)
+    },
+    {
+      id: 'leverage',
+      title: tr.dpEquityMult,
+      value: `${dp.equityMultiplier.toFixed(3)}×`,
+      topLabel: tr.dpAssets,
+      topVal: fmtNum(dp.totalAssets),
+      botLabel: tr.dpEquity,
+      botVal: fmtNum(dp.totalEquity)
+    }
+  ];
+
+  const errClean = dp.roeIdentityErr < 1e-6 ? '0.00' : dp.roeIdentityErr.toFixed(4);
+
   els.dupontContainer.innerHTML = `
     <div class="dp-root">
       <div>
         <div class="kpi-label">${tr.dpRoot}</div>
-        <div style="font-size:11px;color:var(--muted)">${tr.dpFormulaLabel}</div>
+        <div class="dp-root-sub">${tr.dpFormulaLabel}</div>
       </div>
       <div class="dp-root-val">${fmtRatioPct(dp.roe)}</div>
     </div>
     ${state.dupontExpanded ? `
+    <svg class="dp-connectors" viewBox="0 0 300 22" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M150 0 V11 M50 11 H250 M50 11 V22 M150 11 V22 M250 11 V22" />
+    </svg>
     <div class="dp-factors">
-      <div class="dp-node">
-        <div class="dp-node-title">${tr.dpNetMargin}</div>
-        <div class="dp-node-val">${fmtRatioPct(dp.netMargin)}</div>
-        <div class="dp-node-sub">${tr.dpAnnNi}: ${fmtNum(dp.annNetIncome)}<br/>${tr.dpAnnRev}: ${fmtNum(dp.annRevenue)}</div>
-      </div>
-      <div class="dp-node">
-        <div class="dp-node-title">${tr.dpAssetTurnover}</div>
-        <div class="dp-node-val">${dp.assetTurnover.toFixed(3)}x</div>
-        <div class="dp-node-sub">${tr.dpAnnRev}: ${fmtNum(dp.annRevenue)}<br/>${tr.dpAssets}: ${fmtNum(dp.totalAssets)}</div>
-      </div>
-      <div class="dp-node">
-        <div class="dp-node-title">${tr.dpEquityMult}</div>
-        <div class="dp-node-val">${dp.equityMultiplier.toFixed(3)}x</div>
-        <div class="dp-node-sub">${tr.dpAssets}: ${fmtNum(dp.totalAssets)}<br/>${tr.dpEquity}: ${fmtNum(dp.totalEquity)}</div>
-      </div>
+      ${branches.map((b) => {
+        const open = state.dupontBranches[b.id] !== false;
+        return `
+        <div class="dp-branch" data-branch="${b.id}">
+          <button type="button" class="dp-branch-btn" data-branch="${b.id}" aria-expanded="${open}">
+            <div class="dp-branch-head">
+              <span class="dp-node-title">${b.title}</span>
+              <span class="dp-chevron" aria-hidden="true">▾</span>
+            </div>
+            <div class="dp-node-val">${b.value}</div>
+          </button>
+          ${open ? `
+          <div class="dp-stem" aria-hidden="true"></div>
+          <div class="dp-leaves">
+            <div class="dp-leaf-row"><span class="dp-leaf-label">${b.topLabel}</span><span class="dp-leaf-val">${b.topVal}</span></div>
+            <div class="dp-leaf-div" aria-hidden="true"></div>
+            <div class="dp-leaf-row"><span class="dp-leaf-label">${b.botLabel}</span><span class="dp-leaf-val">${b.botVal}</span></div>
+          </div>` : ''}
+        </div>`;
+      }).join('')}
     </div>
-    <div class="dp-formula">${fmtRatioPct(dp.netMargin)} × ${dp.assetTurnover.toFixed(3)} × ${dp.equityMultiplier.toFixed(3)} = ${fmtRatioPct(dp.roeProduct)} (${tr.dpIdentity} = ${dp.roeIdentityErr.toExponential(1)})</div>
+    <div class="dp-formula">${fmtRatioPct(dp.netMargin)} × ${dp.assetTurnover.toFixed(3)} × ${dp.equityMultiplier.toFixed(3)} = ${fmtRatioPct(dp.roeProduct)} · ${tr.dpReconciled} (Δ ${errClean})</div>
     ` : ''}`;
+
+  els.dupontContainer.querySelectorAll('.dp-branch-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.branch;
+      state.dupontBranches[id] = !state.dupontBranches[id];
+      const { prevQ, prevY } = getComparisonRecords();
+      renderDupont(computeKpis(activeRecord(), prevQ, prevY));
+    });
+  });
 }
 
 function drawDrilldown() {
   const tr = t();
-  const W = 460, H = 126;
+  const W = 460, H = 122;
   const { ctx, pal } = setupCanvas(els.drillCanvas, W, H);
-  const qs = state.quarters.map((q) => applyScenarioAdjustments(q, state.scenario));
+
+  // Apply scenario strictly to the selected quarter when in quarterly mode
+  const qs = state.freq === 'quarterly'
+    ? applyScenarioToSeries(state.quarters, state.periodIdx, state.scenario)
+    : state.quarters;
   const key = state.drillKey;
   els.drillTitle.textContent = `${tr.drillPrefix}: ${currentDrillLabel()}`;
 
   const actuals = qs.map((q) => q.incomeStatement[key]);
   const budgets = qs.map((q) => q.budget[key]);
-  const minV = Math.min(...actuals, ...budgets) * 0.9;
-  const maxV = Math.max(...actuals, ...budgets) * 1.08;
-  const pad = { l: 42, r: 24, t: 14, b: 22 };
+  const rawMin = Math.min(...actuals, ...budgets) * 0.92;
+  const rawMax = Math.max(...actuals, ...budgets) * 1.06;
+  const yScale = niceScale(Math.max(0, rawMin), rawMax, 4);
+
+  const pad = { l: 44, r: 18, t: 12, b: 22 };
   const pw = W - pad.l - pad.r;
   const ph = H - pad.t - pad.b;
+  const innerPad = 14;
 
-  const mapX = (i) => pad.l + (i / Math.max(1, qs.length - 1)) * pw;
-  const mapY = (v) => pad.t + ((maxV - v) / Math.max(1e-6, maxV - minV)) * ph;
+  const mapX = (i) => pad.l + innerPad + (i / Math.max(1, qs.length - 1)) * (pw - 2 * innerPad);
+  const mapY = (v) => pad.t + ((yScale.max - v) / Math.max(1e-6, yScale.max - yScale.min)) * ph;
+
+  // Horizontal nice gridlines
+  ctx.strokeStyle = pal.grid;
+  ctx.lineWidth = 1;
+  ctx.fillStyle = pal.muted;
+  ctx.font = '9.5px "Cascadia Mono", Consolas, monospace';
+  ctx.textAlign = 'right';
+  const yTicks = yScale.ticks.length > 5
+    ? [yScale.ticks[0], yScale.ticks[Math.floor(yScale.ticks.length / 2)], yScale.ticks[yScale.ticks.length - 1]]
+    : yScale.ticks;
+  for (const val of yTicks) {
+    const y = mapY(val);
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(pad.l + pw, y); ctx.stroke();
+    ctx.fillText(String(val), pad.l - 6, y + 3);
+  }
+
+  // Highlight selected quarter (or active FY's 4 quarters in annual mode)
+  const selectedQIdx = state.freq === 'quarterly' ? Math.min(state.periodIdx, qs.length - 1) : -1;
+  if (selectedQIdx >= 0) {
+    const sx = mapX(selectedQIdx);
+    const bandW = 20;
+    const bandLeft = Math.max(pad.l, Math.min(pad.l + pw - bandW, sx - bandW / 2));
+    ctx.fillStyle = pal.tintBlue;
+    ctx.fillRect(bandLeft, pad.t, bandW, ph);
+  } else {
+    const activeFy = activeRecord();
+    const fyIndices = qs.map((q, idx) => (q.year === activeFy.year ? idx : -1)).filter((i) => i >= 0);
+    if (fyIndices.length > 0) {
+      const x0 = Math.max(pad.l, mapX(fyIndices[0]) - 8);
+      const x1 = Math.min(pad.l + pw, mapX(fyIndices[fyIndices.length - 1]) + 8);
+      ctx.fillStyle = pal.tintBlue;
+      ctx.fillRect(x0, pad.t, x1 - x0, ph);
+    }
+  }
 
   if (state.hoverDrillIdx !== null && state.hoverDrillIdx < qs.length) {
     const hx = mapX(state.hoverDrillIdx);
@@ -791,6 +1101,7 @@ function drawDrilldown() {
     ctx.setLineDash([]);
   }
 
+  // Dashed Budget series
   ctx.strokeStyle = pal.muted;
   ctx.lineWidth = 1.5;
   ctx.setLineDash([4, 4]);
@@ -802,6 +1113,7 @@ function drawDrilldown() {
   ctx.stroke();
   ctx.setLineDash([]);
 
+  // Solid Actual series
   ctx.strokeStyle = pal.blue;
   ctx.lineWidth = 2.3;
   ctx.beginPath();
@@ -814,24 +1126,45 @@ function drawDrilldown() {
   state.drillHitboxes = [];
   actuals.forEach((v, i) => {
     const x = mapX(i), y = mapY(v);
-    if (i === state.hoverDrillIdx) {
-      ctx.fillStyle = pal.text;
-      ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
+    const isSel = i === selectedQIdx;
+    const isHov = i === state.hoverDrillIdx;
+    if (isSel || isHov) {
+      ctx.fillStyle = isHov ? pal.text : pal.accent;
+      ctx.beginPath(); ctx.arc(x, y, 4.2, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = pal.blue;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = pal.blue;
+      ctx.beginPath(); ctx.arc(x, y, 2.3, 0, Math.PI * 2); ctx.fill();
     }
     state.drillHitboxes.push({ idx: i, x, period: qs[i].period, actual: v, budget: budgets[i] });
   });
 
   ctx.fillStyle = pal.muted;
-  ctx.font = '9.5px monospace';
-  ctx.textAlign = 'right';
-  ctx.fillText(maxV.toFixed(0), pad.l - 5, pad.t + 8);
-  ctx.fillText(minV.toFixed(0), pad.l - 5, pad.t + ph);
+  ctx.font = '9.5px "Cascadia Mono", Consolas, monospace';
   ctx.textAlign = 'center';
-  [0, 5, qs.length - 1].forEach((i) => ctx.fillText(qs[i].period, mapX(i), H - 6));
+  const tickIdxs = Array.from(new Set([0, Math.floor((qs.length - 1) / 2), qs.length - 1]));
+  tickIdxs.forEach((i) => {
+    ctx.fillStyle = i === selectedQIdx ? pal.accent : pal.muted;
+    ctx.fillText(qs[i].period, mapX(i), H - 7);
+  });
 
-  const latest = actuals[actuals.length - 1];
-  const latestB = budgets[budgets.length - 1];
-  els.drillStats.textContent = tr.drillStats(qs[qs.length - 1].period, fmtNum(latest), fmtNum(latestB));
+  // Update drillStats strictly for the currently SELECTED period (quarterly or annual)
+  if (state.freq === 'quarterly' && selectedQIdx >= 0) {
+    els.drillStats.textContent = tr.drillStats(
+      qs[selectedQIdx].period,
+      fmtNum(actuals[selectedQIdx]),
+      fmtNum(budgets[selectedQIdx])
+    );
+  } else {
+    const activeFy = activeRecord();
+    els.drillStats.textContent = tr.drillStats(
+      activeFy.period,
+      fmtNum(activeFy.incomeStatement[key]),
+      fmtNum(activeFy.budget[key])
+    );
+  }
 }
 
 function downloadFile(filename, content, mime) {
@@ -849,12 +1182,71 @@ function loadDataset(raw) {
   state.quarters = raw.quarters;
   state.annuals = aggregateAnnual(state.quarters);
   state.periodIdx = activeList().length - 1;
+  showGlobalAlert('');
   applyLanguage();
   populatePeriodSelect();
   renderAll();
 }
 
+function processImportedJsonText(rawText, fromDialog = true) {
+  const tr = t();
+  const trimmed = String(rawText || '').trim();
+  if (!trimmed) {
+    if (fromDialog) showDialogAlert(tr.importEmpty);
+    else showGlobalAlert(tr.importEmpty);
+    return false;
+  }
+  try {
+    const parsed = JSON.parse(trimmed);
+    const v = validateDataset(parsed);
+    if (!v.valid) {
+      const msg = tr.importErr(v.error || 'Invalid dataset schema or unbalanced statements');
+      if (fromDialog) showDialogAlert(msg);
+      showGlobalAlert(msg);
+      return false;
+    }
+    showDialogAlert('');
+    showGlobalAlert('');
+    loadDataset(parsed);
+    if (els.importDialog.open) els.importDialog.close('imported');
+    return true;
+  } catch (err) {
+    const msg = tr.importErr(err.message || 'Malformed JSON');
+    if (fromDialog) showDialogAlert(msg);
+    showGlobalAlert(msg);
+    return false;
+  }
+}
+
+function installDialogLightDismissFallback() {
+  if ('closedBy' in HTMLDialogElement.prototype) return;
+  const outside = (e, dialog) => {
+    const r = dialog.getBoundingClientRect();
+    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  };
+  let pressedOutside = false;
+  els.importDialog.addEventListener('pointerdown', (e) => {
+    pressedOutside = outside(e, els.importDialog);
+  });
+  els.importDialog.addEventListener('pointerup', (e) => {
+    if (pressedOutside && outside(e, els.importDialog)) els.importDialog.close('cancel');
+  });
+}
+
 async function init() {
+  applyTheme(state.theme, state.themePinned);
+  installDialogLightDismissFallback();
+
+  if (window.matchMedia) {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    mq.addEventListener('change', (ev) => {
+      if (!state.themePinned) {
+        applyTheme(ev.matches ? 'dark' : 'light', false);
+        renderAll();
+      }
+    });
+  }
+
   const res = await fetch('/api/dataset');
   const raw = await res.json();
   loadDataset(raw);
@@ -906,8 +1298,7 @@ async function init() {
   });
 
   els.btnTheme.addEventListener('click', () => {
-    state.theme = state.theme === 'dark' ? 'light' : 'dark';
-    document.documentElement.setAttribute('data-theme', state.theme);
+    applyTheme(state.theme === 'dark' ? 'light' : 'dark', true);
     applyLanguage();
     renderAll();
   });
@@ -937,18 +1328,27 @@ async function init() {
     syncScenario();
   });
 
+  // Native <dialog> JSON Import
+  els.btnImportOpen.addEventListener('click', () => {
+    showDialogAlert('');
+    els.fileImport.value = '';
+    els.importDialog.showModal();
+  });
+  els.btnImportCancel.addEventListener('click', () => els.importDialog.close('cancel'));
+  els.btnImportCloseX.addEventListener('click', () => els.importDialog.close('cancel'));
+  els.importDialog.addEventListener('close', () => {
+    els.importDialog.returnValue = '';
+  });
+  els.btnImportApply.addEventListener('click', () => {
+    processImportedJsonText(els.importJsonText.value, true);
+  });
   els.fileImport.addEventListener('change', async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    try {
-      const parsed = JSON.parse(await file.text());
-      const v = validateDataset(parsed);
-      if (!parsed.quarters?.length) throw new Error(v.error || 'Invalid FinLedger JSON');
-      loadDataset(parsed);
-    } catch (err) {
-      els.identityBadge.textContent = t().importErr(err.message);
-      els.identityBadge.classList.add('badge-warn');
-    }
+    const text = await file.text();
+    els.importJsonText.value = text;
+    processImportedJsonText(text, els.importDialog.open);
+    els.fileImport.value = '';
   });
 
   // Waterfall hover tooltip
@@ -1018,7 +1418,22 @@ async function init() {
     drawTrend();
   });
 
-  // Drilldown hover tooltip
+  // Drilldown click + hover tooltip
+  els.drillCanvas.addEventListener('click', (e) => {
+    if (state.freq !== 'quarterly') return;
+    const rect = els.drillCanvas.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * 460;
+    let best = null, bestDist = Infinity;
+    for (const hb of state.drillHitboxes) {
+      const d = Math.abs(hb.x - x);
+      if (d < bestDist) { bestDist = d; best = hb; }
+    }
+    if (best && bestDist < 26) {
+      state.periodIdx = best.idx;
+      els.periodSelect.value = String(best.idx);
+      renderAll();
+    }
+  });
   els.drillCanvas.addEventListener('mousemove', (e) => {
     const tr = t();
     const rect = els.drillCanvas.getBoundingClientRect();
@@ -1046,23 +1461,45 @@ async function init() {
     drawDrilldown();
   });
 
+  // Active-tab CSV export
   els.btnExportCsv.addEventListener('click', () => {
     const tr = t();
     const rec = activeRecord();
-    const rows = computeIncomeVarianceRows(rec).map((r) => [tr.incLabels[r.key] || r.label, r.actual, r.budget, r.variance, (r.variancePct * 100).toFixed(2) + '%']);
-    const csv = exportRowsToCsv(tr.incHeaders, rows);
-    downloadFile(`finledger_${rec.period}_income_variance.csv`, csv, 'text/csv;charset=utf-8');
+    const exported = buildActiveStatementCsv(rec, state.statement, tr);
+    state.lastExport = { type: 'csv', ...exported };
+    downloadFile(exported.filename, exported.csv, 'text/csv;charset=utf-8');
   });
 
   els.btnExportJson.addEventListener('click', () => {
     const rec = activeRecord();
-    downloadFile(`finledger_${rec.period}_statements.json`, JSON.stringify(rec, null, 2), 'application/json');
+    const filename = `finledger_${rec.period}_statements.json`;
+    const content = JSON.stringify(rec, null, 2);
+    state.lastExport = { type: 'json', statement: state.statement, filename, content };
+    downloadFile(filename, content, 'application/json');
   });
 
   window.__FINLEDGER_STATE__ = () => {
     const rec = activeRecord();
     const { prevQ, prevY } = getComparisonRecords();
-    return { period: rec.period, freq: state.freq, theme: state.theme, lang: state.lang, scenario: state.scenario, kpis: computeKpis(rec, prevQ, prevY) };
+    return {
+      period: rec.period,
+      periodIdx: state.periodIdx,
+      freq: state.freq,
+      statement: state.statement,
+      theme: state.theme,
+      lang: state.lang,
+      dupontExpanded: state.dupontExpanded,
+      dupontBranches: { ...state.dupontBranches },
+      scenario: { ...state.scenario },
+      kpis: computeKpis(rec, prevQ, prevY)
+    };
+  };
+
+  window.__FINLEDGER_API__ = {
+    setTheme: (theme) => { applyTheme(theme, true); applyLanguage(); renderAll(); },
+    setLang: (lang) => { state.lang = lang === 'zh' ? 'zh' : 'en'; applyLanguage(); renderAll(); },
+    getLastExport: () => state.lastExport,
+    getTrendHitboxes: () => state.trendHitboxes.map((h) => ({ idx: h.idx, x: h.x, period: h.rec.period }))
   };
 }
 

@@ -136,19 +136,106 @@ export function applyScenarioAdjustments(record, scenario = {}) {
   };
 }
 
+/**
+ * Applies Pro-Forma What-If sensitivity strictly to the selected target period so historical
+ * comparatives remain actuals and YoY / QoQ growth rates genuinely reflect the shock.
+ */
+export function applyScenarioToSeries(records, targetIdx, scenario = {}) {
+  if (!Array.isArray(records) || records.length === 0) return [];
+  const revDeltaPct = Number(scenario.revDeltaPct || 0);
+  const cogsRatioDeltaPct = Number(scenario.cogsRatioDeltaPct || 0);
+  const opexDeltaPct = Number(scenario.opexDeltaPct || 0);
+  if (revDeltaPct === 0 && cogsRatioDeltaPct === 0 && opexDeltaPct === 0) {
+    return records;
+  }
+  const idx = Math.max(0, Math.min(targetIdx, records.length - 1));
+  return records.map((rec, i) => (i === idx ? applyScenarioAdjustments(rec, scenario) : rec));
+}
+
+const REQUIRED_IS_KEYS = ['revenue', 'cogs', 'grossProfit', 'rdExpense', 'sgaExpense', 'operatingIncome', 'interestExpense', 'taxExpense', 'netIncome'];
+const REQUIRED_BS_KEYS = [
+  'cash', 'accountsReceivable', 'inventory', 'currentAssets',
+  'ppe', 'intangibleAssets', 'nonCurrentAssets', 'totalAssets',
+  'accountsPayable', 'shortTermDebt', 'accruedLiabilities', 'currentLiabilities',
+  'longTermDebt', 'totalLiabilities',
+  'paidInCapital', 'retainedEarnings', 'totalEquity'
+];
+const NON_NEGATIVE_BS_KEYS = [
+  'cash', 'accountsReceivable', 'inventory', 'currentAssets',
+  'ppe', 'intangibleAssets', 'nonCurrentAssets', 'totalAssets',
+  'accountsPayable', 'shortTermDebt', 'accruedLiabilities', 'currentLiabilities',
+  'longTermDebt', 'totalLiabilities'
+];
+const REQUIRED_CF_KEYS = [
+  'netIncome', 'depreciation', 'workingCapChange', 'operatingCashFlow',
+  'capex', 'investingCashFlow', 'debtRepayment', 'dividends',
+  'financingCashFlow', 'netCashChange', 'endingCash'
+];
+
 export function validateDataset(data) {
-  if (!data || !Array.isArray(data.quarters) || data.quarters.length === 0) {
+  if (!data || typeof data !== 'object' || !Array.isArray(data.quarters) || data.quarters.length === 0) {
     return { valid: false, error: 'Missing non-empty quarters array', maxBalanceDiff: null };
   }
   let maxBalanceDiff = 0;
   for (const q of data.quarters) {
-    if (!q.period || !q.incomeStatement || !q.balanceSheet || !q.cashFlow || !q.budget) {
+    if (!q || typeof q.period !== 'string' || !Number.isFinite(q.year) || !q.incomeStatement || !q.balanceSheet || !q.cashFlow || !q.budget) {
       return { valid: false, error: `Incomplete statement object in period ${q?.period || '?'}`, maxBalanceDiff: null };
     }
-    const diff = Math.abs(round2(q.balanceSheet.totalAssets - (q.balanceSheet.totalLiabilities + q.balanceSheet.totalEquity)));
+    for (const k of REQUIRED_IS_KEYS) {
+      if (!Number.isFinite(q.incomeStatement[k]) || !Number.isFinite(q.budget[k])) {
+        return { valid: false, error: `Invalid numeric Income/Budget field "${k}" in ${q.period}`, maxBalanceDiff: null };
+      }
+    }
+    if (q.incomeStatement.revenue <= 0) {
+      return { valid: false, error: `Non-positive revenue in ${q.period}`, maxBalanceDiff: null };
+    }
+    for (const k of REQUIRED_BS_KEYS) {
+      if (!Number.isFinite(q.balanceSheet[k])) {
+        return { valid: false, error: `Invalid numeric Balance Sheet field "${k}" in ${q.period}`, maxBalanceDiff: null };
+      }
+    }
+    for (const k of NON_NEGATIVE_BS_KEYS) {
+      if (q.balanceSheet[k] < 0) {
+        return { valid: false, error: `Negative balance sheet account "${k}" (${q.balanceSheet[k]}) in ${q.period}`, maxBalanceDiff: null };
+      }
+    }
+    if (q.balanceSheet.totalAssets <= 0 || q.balanceSheet.totalEquity <= 0) {
+      return { valid: false, error: `Non-positive totalAssets/totalEquity in ${q.period}`, maxBalanceDiff: null };
+    }
+    for (const k of REQUIRED_CF_KEYS) {
+      if (!Number.isFinite(q.cashFlow[k])) {
+        return { valid: false, error: `Invalid numeric Cash Flow field "${k}" in ${q.period}`, maxBalanceDiff: null };
+      }
+    }
+
+    const bs = q.balanceSheet;
+    if (Math.abs(round2(bs.cash + bs.accountsReceivable + bs.inventory - bs.currentAssets)) > 1e-6) {
+      return { valid: false, error: `Current assets subtotal mismatch in ${q.period}`, maxBalanceDiff: null };
+    }
+    if (Math.abs(round2(bs.ppe + bs.intangibleAssets - bs.nonCurrentAssets)) > 1e-6) {
+      return { valid: false, error: `Non-current assets subtotal mismatch in ${q.period}`, maxBalanceDiff: null };
+    }
+    if (Math.abs(round2(bs.currentAssets + bs.nonCurrentAssets - bs.totalAssets)) > 1e-6) {
+      return { valid: false, error: `Total assets subtotal mismatch in ${q.period}`, maxBalanceDiff: null };
+    }
+    if (Math.abs(round2(bs.accountsPayable + bs.shortTermDebt + bs.accruedLiabilities - bs.currentLiabilities)) > 1e-6) {
+      return { valid: false, error: `Current liabilities subtotal mismatch in ${q.period}`, maxBalanceDiff: null };
+    }
+    if (Math.abs(round2(bs.currentLiabilities + bs.longTermDebt - bs.totalLiabilities)) > 1e-6) {
+      return { valid: false, error: `Total liabilities subtotal mismatch in ${q.period}`, maxBalanceDiff: null };
+    }
+    if (Math.abs(round2(bs.paidInCapital + bs.retainedEarnings - bs.totalEquity)) > 1e-6) {
+      return { valid: false, error: `Total equity subtotal mismatch in ${q.period}`, maxBalanceDiff: null };
+    }
+
+    const diff = Math.abs(round2(bs.totalAssets - (bs.totalLiabilities + bs.totalEquity)));
     if (diff > maxBalanceDiff) maxBalanceDiff = diff;
   }
-  return { valid: maxBalanceDiff === 0, error: maxBalanceDiff === 0 ? null : `Unbalanced A != L + E (max diff ${maxBalanceDiff.toFixed(2)})`, maxBalanceDiff };
+  return {
+    valid: maxBalanceDiff === 0,
+    error: maxBalanceDiff === 0 ? null : `Unbalanced A != L + E (max diff ${maxBalanceDiff.toFixed(2)})`,
+    maxBalanceDiff
+  };
 }
 
 export function computeKpis(record, prevQuarterRec = null, prevYearRec = null) {
@@ -163,6 +250,7 @@ export function computeKpis(record, prevQuarterRec = null, prevYearRec = null) {
 
   const annRevenue = is.revenue * annFactor;
   const annNetIncome = is.netIncome * annFactor;
+  const roa = annNetIncome / bs.totalAssets;
   const assetTurnover = annRevenue / bs.totalAssets;
   const equityMultiplier = bs.totalAssets / bs.totalEquity;
   const roeDirect = annNetIncome / bs.totalEquity;
@@ -173,6 +261,14 @@ export function computeKpis(record, prevQuarterRec = null, prevYearRec = null) {
     return (cur - prev) / Math.abs(prev);
   };
 
+  const calcRoe = (r) => {
+    if (!r) return null;
+    const f = r.isAnnual ? 1 : 4;
+    return (r.incomeStatement.netIncome * f) / r.balanceSheet.totalEquity;
+  };
+  const prevYearRoe = calcRoe(prevYearRec);
+  const prevQuarterRoe = calcRoe(prevQuarterRec);
+
   return {
     period: record.period,
     revenue: is.revenue,
@@ -182,6 +278,7 @@ export function computeKpis(record, prevQuarterRec = null, prevYearRec = null) {
     operatingMargin,
     netIncome: is.netIncome,
     netMargin,
+    roa,
     operatingCashFlow: cf.operatingCashFlow,
     totalAssets: bs.totalAssets,
     totalLiabilities: bs.totalLiabilities,
@@ -191,6 +288,8 @@ export function computeKpis(record, prevQuarterRec = null, prevYearRec = null) {
       roe: roeDirect,
       roeProduct: roeDupont,
       roeIdentityErr: Math.abs(roeDirect - roeDupont),
+      roeDeltaYoy: prevYearRoe == null ? null : roeDirect - prevYearRoe,
+      roeDeltaQoq: prevQuarterRoe == null ? null : roeDirect - prevQuarterRoe,
       netMargin,
       assetTurnover,
       equityMultiplier,
@@ -272,4 +371,57 @@ export function exportRowsToCsv(headers, rows) {
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   return [headers.map(esc).join(','), ...rows.map((r) => r.map(esc).join(','))].join('\n');
+}
+
+export function buildActiveStatementCsv(record, statement, labels) {
+  if (statement === 'balance') {
+    const bs = record.balanceSheet;
+    const keys = [
+      'cash', 'accountsReceivable', 'inventory', 'currentAssets',
+      'ppe', 'intangibleAssets', 'nonCurrentAssets', 'totalAssets',
+      'accountsPayable', 'shortTermDebt', 'accruedLiabilities', 'currentLiabilities',
+      'longTermDebt', 'totalLiabilities',
+      'paidInCapital', 'retainedEarnings', 'totalEquity'
+    ];
+    const rows = keys.map((k) => [
+      labels.bsLabels?.[k] || k,
+      bs[k].toFixed(2),
+      `${((bs[k] / bs.totalAssets) * 100).toFixed(2)}%`
+    ]);
+    return {
+      statement: 'balance',
+      filename: `finledger_${record.period}_balance_sheet.csv`,
+      csv: exportRowsToCsv(labels.bsHeaders, rows)
+    };
+  }
+  if (statement === 'cashflow') {
+    const cf = record.cashFlow;
+    const keys = [
+      'netIncome', 'depreciation', 'workingCapChange', 'operatingCashFlow',
+      'capex', 'investingCashFlow',
+      'debtRepayment', 'dividends', 'financingCashFlow',
+      'netCashChange', 'endingCash'
+    ];
+    const rows = keys.map((k) => [
+      labels.cfLabels?.[k] || k,
+      cf[k].toFixed(2)
+    ]);
+    return {
+      statement: 'cashflow',
+      filename: `finledger_${record.period}_cash_flow.csv`,
+      csv: exportRowsToCsv(labels.cfHeaders, rows)
+    };
+  }
+  const rows = computeIncomeVarianceRows(record).map((r) => [
+    labels.incLabels?.[r.key] || r.label,
+    r.actual.toFixed(2),
+    r.budget.toFixed(2),
+    r.variance.toFixed(2),
+    `${(r.variancePct * 100).toFixed(2)}%`
+  ]);
+  return {
+    statement: 'income',
+    filename: `finledger_${record.period}_income_statement.csv`,
+    csv: exportRowsToCsv(labels.incHeaders, rows)
+  };
 }

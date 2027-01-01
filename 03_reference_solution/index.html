@@ -3,13 +3,28 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <script>
+    (function () {
+      try {
+        var params = new URLSearchParams(window.location.search);
+        var qTheme = params.get('theme');
+        var saved = (qTheme === 'light' || qTheme === 'dark') ? qTheme : window.localStorage.getItem('finledger_theme');
+        if (saved === 'light' || saved === 'dark') {
+          var meta = document.querySelector('meta[name="color-scheme"]');
+          if (meta) meta.content = saved;
+          document.documentElement.setAttribute('data-theme', saved);
+        }
+      } catch (e) {}
+    })();
+  </script>
   <title>FinLedger — Financial Statements, DuPont ROE &amp; Sensitivity Dashboard</title>
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
-      <span class="brand-mark">FL</span>
+      <span class="brand-mark" aria-hidden="true">FL</span>
       <div>
         <div class="brand-title">FINLEDGER</div>
         <div class="brand-sub" id="entityLabel">Qingfeng Precision Co., Ltd. · CNY Millions</div>
@@ -18,8 +33,8 @@
 
     <div class="controls">
       <div class="segmented" role="tablist" aria-label="Reporting Frequency">
-        <button id="btnFreqQ" class="seg-btn active" data-freq="quarterly" role="tab" aria-selected="true">Quarterly (12Q)</button>
-        <button id="btnFreqA" class="seg-btn" data-freq="annual" role="tab" aria-selected="false">Annual (FY)</button>
+        <button id="btnFreqQ" class="seg-btn active" data-freq="quarterly" type="button" role="tab" aria-selected="true">Quarterly (12Q)</button>
+        <button id="btnFreqA" class="seg-btn" data-freq="annual" type="button" role="tab" aria-selected="false">Annual (FY)</button>
       </div>
 
       <label class="ctrl-group">
@@ -29,21 +44,20 @@
 
       <span id="identityBadge" class="badge-ok">A = L + E Verified (0.00)</span>
 
-      <button id="btnScenario" class="btn" type="button" aria-expanded="false">What-If</button>
+      <button id="btnScenario" class="btn" type="button" aria-expanded="false" aria-controls="scenarioBar">What-If</button>
       <button id="btnLang" class="btn" type="button" title="Switch UI Language (English / 中文)">中文</button>
-      <button id="btnTheme" class="btn" type="button" title="Toggle Dark / Light Executive Theme">Light</button>
-      <label class="btn file-btn">
-        <span id="btnImportText">Import JSON</span>
-        <input id="fileImport" type="file" accept=".json,application/json" hidden />
-      </label>
+      <button id="btnTheme" class="btn" type="button" title="Toggle Light / Dark Executive Theme">Light</button>
+      <button id="btnImportOpen" class="btn" type="button">Import JSON</button>
       <button id="btnExportCsv" class="btn" type="button">Export CSV</button>
       <button id="btnExportJson" class="btn btn-accent" type="button">Export JSON</button>
     </div>
   </header>
 
+  <div id="globalAlert" class="alert-banner hidden" role="alert" aria-live="assertive"></div>
+
   <section id="scenarioBar" class="scenario-bar hidden" aria-label="Pro-Forma What-If Sensitivity">
     <div class="scenario-inner">
-      <span id="scenTag" class="scenario-tag">PRO-FORMA WHAT-IF</span>
+      <span id="scenTag" class="scenario-tag">PRO-FORMA WHAT-IF · 2026Q4</span>
       <label class="scen-ctrl">
         <span id="scenRevLabel">Rev Δ</span> <strong id="scenRevVal">0%</strong>
         <input id="scenRev" type="range" min="-20" max="20" step="1" value="0" />
@@ -71,7 +85,7 @@
           <span id="waterfallBadge" class="meta-pill">Discrepancy: 0.00</span>
         </div>
         <div class="chart-wrap">
-          <canvas id="waterfallCanvas" width="640" height="215"></canvas>
+          <canvas id="waterfallCanvas" width="640" height="206" aria-label="Profit Waterfall Bridge Chart"></canvas>
         </div>
       </article>
 
@@ -79,40 +93,42 @@
         <div class="card-head">
           <h2 id="trendTitle">Multi-Period Trend (Click Period · Hover Inspect)</h2>
           <div class="legend-inline">
-            <span class="dot rev"></span><span id="legendRev">Revenue</span>
-            <span class="dot gp"></span><span id="legendGp">Gross Profit</span>
-            <span class="dot ni"></span><span id="legendNi">Net Income</span>
+            <span><span class="dot rev"></span><span id="legendRev">Revenue</span></span>
+            <span><span class="dot gp"></span><span id="legendGp">Gross Profit</span></span>
+            <span><span class="dot ni"></span><span id="legendNi">Net Income</span></span>
           </div>
         </div>
         <div class="chart-wrap">
-          <canvas id="trendCanvas" width="640" height="215"></canvas>
+          <canvas id="trendCanvas" width="640" height="206" aria-label="Multi-Period Trend Chart"></canvas>
         </div>
       </article>
     </section>
 
     <section class="bottom-grid">
-      <article class="card">
+      <article class="card statement-card">
         <div class="card-head">
           <div class="stmt-tabs" role="tablist" aria-label="Financial Statements">
-            <button id="tabIncome" class="stmt-tab active" data-stmt="income" role="tab" aria-selected="true">Income Statement (Budget vs Actual)</button>
-            <button id="tabBalance" class="stmt-tab" data-stmt="balance" role="tab" aria-selected="false">Balance Sheet</button>
-            <button id="tabCashflow" class="stmt-tab" data-stmt="cashflow" role="tab" aria-selected="false">Cash Flow Statement</button>
+            <button id="tabIncome" class="stmt-tab active" data-stmt="income" type="button" role="tab" aria-selected="true">Income Statement (Budget vs Actual)</button>
+            <button id="tabBalance" class="stmt-tab" data-stmt="balance" type="button" role="tab" aria-selected="false">Balance Sheet</button>
+            <button id="tabCashflow" class="stmt-tab" data-stmt="cashflow" type="button" role="tab" aria-selected="false">Cash Flow Statement</button>
           </div>
           <span id="stmtHint" class="meta-pill">Click any row for 12Q drill-down</span>
         </div>
-        <div class="table-wrap">
+        <div class="table-wrap" tabindex="0" role="region" aria-labelledby="stmtTableCaption">
           <table class="fin-table">
+            <caption id="stmtTableCaption" class="sr-only">Income Statement (Budget vs Actual)</caption>
             <thead id="statementHead"></thead>
             <tbody id="statementBody"></tbody>
           </table>
         </div>
+        <div id="stmtFooter" class="stmt-footer"></div>
       </article>
 
       <aside class="side-stack">
         <article class="card">
           <div class="card-head">
             <h2 id="dupontTitle">Interactive DuPont ROE Tree</h2>
-            <button id="btnToggleDupont" class="btn-mini" type="button">Collapse / Expand</button>
+            <button id="btnToggleDupont" class="btn-mini" type="button" aria-expanded="true">Collapse / Expand</button>
           </div>
           <div id="dupontContainer" class="dupont-tree"></div>
         </article>
@@ -123,12 +139,35 @@
             <span id="drillStats" class="meta-pill">Actual vs Budget</span>
           </div>
           <div class="drill-wrap">
-            <canvas id="drillCanvas" width="460" height="126"></canvas>
+            <canvas id="drillCanvas" width="460" height="122" aria-label="12-Quarter Account Drill-Down Chart"></canvas>
           </div>
         </article>
       </aside>
     </section>
   </main>
+
+  <dialog id="importDialog" class="ledger-dialog" closedby="any" aria-labelledby="importDialogTitle">
+    <div class="dialog-head">
+      <h1 id="importDialogTitle" class="dialog-title">Import Financial Dataset (JSON)</h1>
+      <button id="btnImportCloseX" class="btn-mini" type="button" aria-label="Close">✕</button>
+    </div>
+    <p id="importDialogDesc" class="dialog-desc">
+      Upload a FinLedger JSON file or paste JSON below. Every quarter is validated for positive balance-sheet accounts and exact Assets = Liabilities + Equity reconciliation before loading.
+    </p>
+    <div class="dialog-field">
+      <label class="dialog-label" for="fileImport" id="importFileLabel">Choose JSON File</label>
+      <input id="fileImport" class="dialog-file" type="file" accept=".json,application/json" />
+    </div>
+    <div class="dialog-field">
+      <label class="dialog-label" for="importJsonText" id="importPasteLabel">Or Paste Dataset JSON</label>
+      <textarea id="importJsonText" class="dialog-textarea" rows="7" spellcheck="false" placeholder='{"meta": {...}, "quarters": [...]}'></textarea>
+    </div>
+    <div id="importAlert" class="dialog-alert hidden" role="alert"></div>
+    <div class="dialog-actions">
+      <button id="btnImportCancel" class="btn" type="button" autofocus>Cancel</button>
+      <button id="btnImportApply" class="btn btn-accent" type="button">Validate &amp; Load</button>
+    </div>
+  </dialog>
 
   <div id="chartTooltip" class="chart-tooltip hidden" role="tooltip"></div>
   <script type="module" src="/src/app.mjs"></script>

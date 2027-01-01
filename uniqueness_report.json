@@ -4,6 +4,8 @@
   "scene": "财务报表",
   "difficulty": "中等",
   "placeholder_hits": [],
+  "fourth_wall_leaks": [],
+  "localhost_link_leaks": [],
   "file_count": 17,
   "pass": true
 }

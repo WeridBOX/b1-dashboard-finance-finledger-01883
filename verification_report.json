@@ -1,18 +1,42 @@
 {
   "order_id": 10854,
   "sub_code": "#01883",
-  "verified_at": "2026-12-27T09:26:10.290Z",
+  "verified_at": "2027-01-01T09:35:46.713Z",
+  "duration_ms": 2888,
   "node_version": "v26.14.0",
   "manifest_check": "PASS",
   "uniqueness_check": "PASS",
+  "fourth_wall_leaks": [],
+  "localhost_link_leaks": [],
   "accounting_check": {
     "allPassed": true,
-    "passedCount": 10,
-    "totalCount": 10,
+    "passedCount": 12,
+    "totalCount": 12,
     "checks": [
       {
         "id": "QNT-BS-IDENTITY",
         "name": "Balance Sheet identity A = L + E across all 12 quarters",
+        "actual": "max_diff=0.000000",
+        "expected": "0.000000",
+        "pass": true
+      },
+      {
+        "id": "QNT-BS-NONNEGATIVE",
+        "name": "All 12Q Balance Sheet lines strictly positive (accruedLiabilities > 0) & subtotals exact",
+        "actual": "min_accrued=20.02, min_any_bs=18.00, subtotals_exact=true",
+        "expected": "min > 0, subtotals_exact=true",
+        "pass": true
+      },
+      {
+        "id": "QNT-WC-RECONCILIATION",
+        "name": "Operating Cash Flow ΔWC strictly reconciles with -(ΔAR + ΔInv) + ΔAP + ΔAccrued (12Q)",
+        "actual": "max_wc_diff=0.000000",
+        "expected": "0.000000",
+        "pass": true
+      },
+      {
+        "id": "QNT-CASH-TIEOUT",
+        "name": "Cash Flow roll-forward (Beg + OCF + ICF + FCF = Ending Cash) exact across all 12Q",
         "actual": "max_diff=0.000000",
         "expected": "0.000000",
         "pass": true
@@ -46,13 +70,6 @@
         "pass": true
       },
       {
-        "id": "QNT-CASH-TIEOUT",
-        "name": "Cash Flow net change strictly reconciles Balance Sheet ending cash",
-        "actual": "max_diff=0.000000",
-        "expected": "0.000000",
-        "pass": true
-      },
-      {
         "id": "QNT-BUDGET-VARIANCE",
         "name": "Budget variance arithmetic and cost/revenue favorability polarity",
         "actual": "rows=9, exact=true",
@@ -60,70 +77,154 @@
         "pass": true
       },
       {
-        "id": "QNT-WHATIF-CONSERVATION",
-        "name": "Pro-forma What-If scenarios strictly conserve A = L + E and Waterfall sum",
-        "actual": "bs_diff=0.000000, wf_diff=0.000000",
-        "expected": "0.000000 / 0.000000",
+        "id": "QNT-WHATIF-SENSITIVITY",
+        "name": "Pro-forma What-If conserves A=L+E, Waterfall, DuPont, Cash tie-out and shifts YoY/QoQ",
+        "actual": "bs=0.00, wf=0.00, cash=0.00, yoyΔ=+14.1pp, qoqΔ=+13.6pp",
+        "expected": "all diffs=0.00, yoy/qoq shift > 8pp",
         "pass": true
       },
       {
-        "id": "QNT-WHATIF-DUPONT",
-        "name": "Pro-forma What-If DuPont 3-factor ROE identity exactness",
-        "actual": "err=0.00e+0 (ROE=36.55%)",
-        "expected": "< 1e-6",
+        "id": "QNT-CSV-ACTIVE-TAB",
+        "name": "CSV export adapts to active Income / Balance / CashFlow tab",
+        "actual": "inc=finledger_2026Q4_income_statement.csv, bs=finledger_2026Q4_balance_sheet.csv, cf=finledger_2026Q4_cash_flow.csv",
+        "expected": "3 distinct statement CSVs",
         "pass": true
       },
       {
         "id": "QNT-DATASET-VALIDATOR",
-        "name": "Dataset validator confirms balanced JSON and flags unbalanced A != L + E",
-        "actual": "valid=true, broken_caught=true",
-        "expected": "valid=true, broken_caught=true",
+        "name": "Dataset validator accepts clean JSON and rejects unbalanced AND negative-liability payloads",
+        "actual": "valid=true, unbalanced_caught=true, neg_liab_caught=true",
+        "expected": "valid=true, both bad cases caught",
         "pass": true
       }
     ]
   },
   "http_smoke_check": {
     "pass": true,
+    "cold_start_ms": 21,
+    "path_traversal_status": 404,
     "endpoints": [
       {
         "endpoint": "/",
         "status": 200,
-        "bytes": 5894
+        "bytes": 8481
       },
       {
         "endpoint": "/styles.css",
         "status": 200,
-        "bytes": 9927
+        "bytes": 22150
       },
       {
         "endpoint": "/src/app.mjs",
         "status": 200,
-        "bytes": 40095
+        "bytes": 56317
       },
       {
         "endpoint": "/src/finance/calculator.mjs",
         "status": 200,
-        "bytes": 11632
+        "bytes": 18020
       },
       {
         "endpoint": "/api/dataset",
         "status": 200,
-        "bytes": 20485
+        "bytes": 20339
       }
     ],
     "quarters_loaded": 12
   },
   "headless_browser_check": {
+    "pass": true,
     "browser": "chrome.exe",
-    "screenshot_bytes": 166936,
-    "screenshot_zh_bytes": 171057,
-    "identity_badge_in_dom": true,
-    "quarters_in_select": true,
-    "dupont_rendered": true,
-    "variance_table_rendered": true,
-    "bilingual_toggle_present": true,
-    "zh_mode_verified": true,
-    "pass": true
+    "console_errors": [],
+    "page_exceptions": [],
+    "zhDarkMetrics": {
+      "lang": "zh-CN",
+      "theme": "dark",
+      "colorSchemeMeta": "dark",
+      "quartersInSelect": 12,
+      "identityBadge": "资产=负债+权益 已校验 (0.00)",
+      "drillStats": "2026Q4 · 实际 394.34 vs 预算 382.59",
+      "hasFloatNoise": false,
+      "hasSvgConnectors": true,
+      "hasSemanticTableWrap": true,
+      "overflowX": false,
+      "scrollWidth": 1366,
+      "clientWidth": 1366
+    },
+    "csvTabCheck": {
+      "incFile": "finledger_2026Q4_income_statement.csv",
+      "bsFile": "finledger_2026Q4_balance_sheet.csv",
+      "cfFile": "finledger_2026Q4_cash_flow.csv",
+      "incHasBudget": true,
+      "bsHasAccrued": true,
+      "bsNoNegativeAccrued": true,
+      "bsTableHasPositiveAccrued": true,
+      "cfHasEndingCash": true,
+      "allDistinct": true
+    },
+    "quarterClickCheck": {
+      "clickedPeriod": "2025Q2",
+      "drillStatsAfter": "2025Q2 · 实际 272.95 vs 预算 267.88",
+      "drillStatsUpdatedTo2025Q2": true,
+      "drillStatsBackTo2026Q4": true
+    },
+    "whatIfCheck": {
+      "baseYoyRev": 0.1788938714499252,
+      "shockedYoyRev": 0.3203587443946189,
+      "baseQoqRev": 0.1313079151963737,
+      "shockedQoqRev": 0.26706256992856536,
+      "yoyIncreased": true,
+      "qoqIncreased": true,
+      "bsBalanced": true
+    },
+    "dupontCheck": {
+      "beforeLeaves": 1,
+      "collapsedLeaves": 0,
+      "expandedAttrAfter": "false",
+      "restoredLeaves": 1,
+      "pass": true
+    },
+    "importGuardCheck": {
+      "opened": true,
+      "unbalancedRejected": true,
+      "negLiabRejected": true,
+      "stateIntact": true,
+      "closed": true
+    },
+    "annualToggleCheck": {
+      "fyCount": 3,
+      "fyPeriod": "FY2026",
+      "qCount": 12,
+      "pass": true
+    },
+    "enDarkMetrics": {
+      "lang": "en",
+      "theme": "dark",
+      "identityBadge": "A = L + E Verified (0.00)",
+      "hasFloatNoise": false,
+      "overflowX": false
+    },
+    "zhLightMetrics": {
+      "lang": "zh-CN",
+      "theme": "light",
+      "colorSchemeMeta": "light",
+      "hasFloatNoise": false,
+      "overflowX": false
+    },
+    "screenshots": [
+      {
+        "path": "verification_screenshot.png",
+        "bytes": 196587
+      },
+      {
+        "path": "verification_screenshot_en.png",
+        "bytes": 188048
+      },
+      {
+        "path": "verification_screenshot_light.png",
+        "bytes": 195491
+      }
+    ]
   },
   "overall_pass": true
 }

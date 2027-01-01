@@ -1,6 +1,6 @@
 # Original Task Prompt — FinLedger Financial Statements & DuPont Analysis Dashboard
 
-> Order ID: `#10854` (`#01883`) | Track: B1 Visual Coding (Data Dashboard) | Scene: Financial Statements (`财务报表`) | Difficulty: Medium
+> Client: Qingfeng Precision Co., Ltd. (青峰精密制造有限公司) · FP&A Division | Scope: Multi-Quarter Financial Statements & DuPont Analysis Dashboard
 
 ## 中文需求摘要（两轮演进任务说明）
 你受虚构精密制造企业 **青峰精密制造有限公司（Qingfeng Precision Co., Ltd.）** 的 FP&A（财务规划与分析）团队委托，构建一套可完全离线运行、浏览器原生的多季度财务报表与杜邦分析看板 **FinLedger**（支持中英双语一键切换与明暗主题切换）：

@@ -34,8 +34,8 @@ All 24 criteria are strictly binary (**Pass / Fail**) spanning Visual (8), Funct
   DuPont Tree Collapse/Expand toggle works cleanly. (Pass/Fail)
 - **FUN-06**: 点击利润表任意科目行可联动更新 12 季度科目下钻曲线与标题。  
   Clicking an Income Statement row updates the 12Q Account Drill-Down curve. (Pass/Fail)
-- **FUN-07**: 点击导出 CSV 可生成当前激活报告期与语言下合法的逗号分隔预算差异表文件。  
-  Export CSV outputs valid comma-separated variance data for the active period. (Pass/Fail)
+- **FUN-07**: 点击导出 CSV 可根据当前激活报表标签页（利润表 / 资产负债表 / 现金流量表）生成对应合法逗号分隔报表文件。  
+  Export CSV outputs valid comma-separated data matching the currently active statement tab (Income / Balance / Cash Flow). (Pass/Fail)
 - **FUN-08**: 点击导出 JSON 可生成当前激活报告期完整的三表结构化 JSON 文件（并支持顶栏 `中文 / EN` 实时切换语言）。  
   Export JSON outputs valid 3-statement JSON for the active period (alongside live `中文 / EN` language toggle). (Pass/Fail)
 
@@ -54,5 +54,5 @@ All 24 criteria are strictly binary (**Pass / Fail**) spanning Visual (8), Funct
   Budget variance arithmetic and cost/revenue favorability polarity pass 100% of rows. (Pass/Fail)
 - **QNT-07**: 现金流量表净增加额与相邻季度资产负债表期末现金差额严格勾稽（`0.00` 误差）。  
   Cash Flow net change strictly reconciles quarter-over-quarter Balance Sheet ending cash (`0.00` discrepancy). (Pass/Fail)
-- **QNT-08**: `node verify_all.mjs` 退出码为 `0`，通过 HTTP 200 离线冷启动、SHA-256 唯一性清单、10/10 定量断言及中英双语无头浏览器零报错验真。  
-  `node verify_all.mjs` exits `0` with HTTP 200 cold start, SHA-256 uniqueness manifest pass, and 0 browser errors across EN & ZH modes. (Pass/Fail)
+- **QNT-08**: `node verify_all.mjs` 退出码为 `0`，通过 HTTP 200 离线冷启动、SHA-256 唯一性清单、12/12 定量断言及多状态原生 CDP 交互 E2E 零报错验真。  
+  `node verify_all.mjs` exits `0` with HTTP 200 cold start, SHA-256 uniqueness manifest pass, 12/12 quantitative checks, and 0 browser errors across interactive CDP E2E states. (Pass/Fail)
